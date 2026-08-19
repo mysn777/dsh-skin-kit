@@ -155,11 +155,15 @@ function pokeLiveVar(name, value) {
   document.body.style.setProperty(map[name], String(value));
 }
 
-/** 当前皮肤该用哪张壁纸：配置里的按皮肤覆盖优先，其次配方自带的。 */
+/** 当前皮肤该用哪张壁纸：用户覆盖、配方壁纸、随包资产依次回落。 */
 function wallpaperOf(state, recipe) {
   if (!recipe) return null;
   var ref = resolveWallpaper(recipe, state.config);
-  return ref ? { type: ref.type, src: SKIN_KIT_API + '/wallpaper/' + ref.id } : undefined;
+  if (!ref) return undefined;
+  var src = ref.asset
+    ? SKIN_KIT_API + '/asset/' + recipe.id
+    : SKIN_KIT_API + '/wallpaper/' + ref.id;
+  return { type: ref.type, src: src };
 }
 
 function compileFromState(state) {

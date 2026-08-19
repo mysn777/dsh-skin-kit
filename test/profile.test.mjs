@@ -43,7 +43,9 @@ test('install 把依赖和 bundle 都写进去，并让包可以从 profile 解�
   // DSH 就是这样解析 bundle 的：从 profile 目录走 node_modules
   assert.ok(resolvable(home, 'desktop', PLUGIN_NAME));
   assert.ok(existsSync(join(result.dir, 'lib', 'client.js')), '插件副本里必须有构建好的 client.js');
-  assert.ok(existsSync(join(result.dir, 'skins', 'midnight-glass.json')));
+  assert.ok(existsSync(join(result.dir, 'skins', 'fuji-night.json')));
+  assert.ok(existsSync(join(result.dir, 'skins', 'assets', 'README.md')), 'install 必须把随包壁纸目录一起复制');
+  assert.ok(existsSync(join(result.dir, 'skins', 'assets', 'fuji-night.webp')), 'install 不能只复制配方而漏掉图片');
   assert.equal(result.alreadyInstalled, false);
 });
 

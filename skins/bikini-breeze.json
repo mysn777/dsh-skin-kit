@@ -1,0 +1,18 @@
+{
+  "id": "bikini-breeze",
+  "name": "比奇堡晴日",
+  "nameEn": "Bikini Breeze",
+  "tagline": "明亮海蓝 · 珊瑚橙点缀 · 轻松卡通感",
+  "description": "用明亮的海蓝画面做底，面板保持清爽浅色，珊瑚橙负责按钮和链接，让卡通画面鲜活但不抢文字。",
+  "tags": ["light", "cartoon", "ocean", "bright"],
+  "mode": "light",
+  "palette": {
+    "base": "#d9eef0",
+    "accent": "#e16a2f",
+    "text": "#1a3540"
+  },
+  "asset": "bikini-breeze.webp",
+  "backdrop": { "kind": "mesh", "duration": 30 },
+  "defaults": { "alpha": 0.76, "blur": 0, "brightness": 1 },
+  "builtin": true
+}

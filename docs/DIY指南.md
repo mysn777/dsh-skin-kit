@@ -79,7 +79,7 @@ dsh-skin-kit diy ./我的壁纸.jpg --name "我的皮肤"
 | `gradient` | 静态渐变，最省电 | `layers`（CSS 渐变字符串数组） |
 | `image` / `video` | 用壁纸，一般由配置里的 wallpaper 接管 | `fit`、`position`、`filter` |
 
-`gradient` 的 `layers` 直接写 CSS，可以塞 `repeating-linear-gradient` 做扫描线、纸纹之类的效果——内置的宣纸和终端绿就是这么做的，可以照抄 [`skins/rice-paper.json`](../skins/rice-paper.json)、[`skins/terminal-green.json`](../skins/terminal-green.json)。
+`gradient` 的 `layers` 直接写 CSS，可以塞多层线性或径向渐变；可以照抄 [`skins/chalk-cliffs.json`](../skins/chalk-cliffs.json)、[`skins/seaside-study.json`](../skins/seaside-study.json) 里的程序化兜底背景。
 
 ### 壁纸字段
 
@@ -90,6 +90,16 @@ dsh-skin-kit diy ./我的壁纸.jpg --name "我的皮肤"
 ```
 
 `id` 是文件内容的 sha256 前 16 位（也就是文件名去掉扩展名）。同一张图重复导入不会占两份空间。
+
+内置皮肤还可以用 `asset` 指向插件包里的 `skins/assets/`：
+
+```json
+"asset": "fuji-night.webp"
+```
+
+文件名只允许小写 ASCII 的 `webp` / `jpg` / `png`，不能带目录或 `..`。客户端实际取图时只请求 `/api/skin-kit/asset/<skinId>`，host 半再从经过校验的配方读取文件名，不会把 URL 段直接拼进磁盘路径。
+
+实际解析顺序是：用户给这套皮肤设置的覆盖壁纸 → 配方 `wallpaper` → 配方 `asset` → 程序化 `backdrop`。覆盖表里显式存 `null` 会跳过所有壁纸，回到程序化背景。
 
 ### 可选字段
 

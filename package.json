@@ -1,7 +1,7 @@
 {
   "name": "dsh-skin-kit",
   "version": "0.2.0",
-  "description": "DeepSeek Harness (DSH) skin toolbox: six built-in skins, a live tuning panel inside DSH settings, and a DIY generator that turns your own image or video into a skin.",
+  "description": "DeepSeek Harness (DSH) skin toolbox: ten built-in wallpaper skins, a live tuning panel inside DSH settings, and a DIY generator that turns your own image or video into a skin.",
   "type": "module",
   "license": "MIT",
   "main": "lib/index.js",

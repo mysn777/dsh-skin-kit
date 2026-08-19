@@ -1,0 +1,18 @@
+{
+  "id": "glacier-river",
+  "name": "冰川河谷",
+  "nameEn": "Glacier River",
+  "tagline": "雪山河流 · 青绿冷色 · 通透自然",
+  "description": "冰川、河流和草坡把画面拉得很开，深青面板保留沉浸感，青绿色强调与河水和植被相接。",
+  "tags": ["dark", "glacier", "river", "nature"],
+  "mode": "dark",
+  "palette": {
+    "base": "#13272c",
+    "accent": "#36b89f",
+    "text": "#edf9f7"
+  },
+  "asset": "glacier-river.webp",
+  "backdrop": { "kind": "aurora", "duration": 42 },
+  "defaults": { "alpha": 0.66, "blur": 0, "brightness": 0.92 },
+  "builtin": true
+}

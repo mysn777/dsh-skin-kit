@@ -4,11 +4,9 @@ A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 
 [中文](README.md) · [Make your own skin](docs/DIY指南.md)
 
-![Skin workshop](docs/images/workshop-panel.png)
-
 ## What it does
 
-- **Six built-in skins**, deliberately far apart in style: glass, aurora, cyber grid, deep space, rice paper, terminal green. All procedurally generated — no assets, no licensing worries, a few KB each.
+- **Ten built-in wallpaper skins**, each pairing one packaged image with a complete UI palette.
 - **Switching skins needs no restart.** Click a card, the UI changes.
 - **Three live sliders**: panel opacity, wallpaper blur, wallpaper brightness. Instant feedback, saved automatically.
 - **Turn your own image or video into a skin.** With ffmpeg present it compresses the media and samples the dominant colour, then derives a full palette — buttons, bubbles, sidebar and code blocks follow the wallpaper, not just the background.
@@ -28,7 +26,7 @@ Prefer the terminal?
 
 ```sh
 npx github:your-account/dsh-skin-kit list
-npx github:your-account/dsh-skin-kit use neon-grid
+npx github:your-account/dsh-skin-kit use fuji-night
 npx github:your-account/dsh-skin-kit set alpha=0.5 blur=12
 ```
 
@@ -45,14 +43,16 @@ dsh-skin-kit diy ./city-night.mp4 --name "Night drive"
 
 | id | Name | Style |
 |---|---|---|
-| `midnight-glass` | Midnight Glass | Deep blue glass panels, 6px blur by default |
-| `aurora-flow` | Aurora Flow | Teal and violet bands drifting slowly |
-| `neon-grid` | Neon Grid | Cyberpunk horizon with a scrolling perspective grid |
-| `deep-space` | Deep Space | Near-black starfield, easiest on eyes and GPU |
-| `rice-paper` | Rice Paper | The one light skin, serif UI font |
-| `terminal-green` | Terminal Green | Green on black, CRT scanlines, all monospace |
-
-![Neon grid](docs/images/neon-grid.png)
+| `bikini-breeze` | Bikini Breeze | Bright ocean blue with coral accents |
+| `chalk-cliffs` | Chalk Cliffs | Coastal grassland in a soft light palette |
+| `cloud-orbit` | Cloud Orbit | Blue Earth against black space |
+| `cold-anime` | Cold Anime | Snowy blue-grey with icy highlights |
+| `fuji-night` | Fuji Night | Deep blue mountain and a warm-lit shop |
+| `glacier-river` | Glacier River | Alpine river with cool teal accents |
+| `ocean-avenue` | Ocean Avenue | Violet sunset and street signs |
+| `seaside-study` | Seaside Study | Sunny sea, books and warm wood |
+| `skyward-blue` | Skyward Blue | Blue sky and tree canopy |
+| `twilight-lake` | Twilight Lake | Blue-hour water and warm lamps |
 
 ## Commands
 
@@ -84,7 +84,9 @@ Three decisions worth calling out:
 
 **Skins override design tokens, not class names.** Every colour in the DSH frontend reads a `--dsw-*` CSS variable; this tool overrides all 80 of them. That survives DSH upgrades far better than targeting build-hashed class names like `.pI_x6G_frame`.
 
-**Wallpapers travel over HTTP, not inside the JS bundle.** DSH serves exactly one static route per plugin (`/plugins/<id>/client.js`), so inlining a 7 MB mp4 as base64 would produce a 10 MB script. The host half registers `/api/skin-kit/wallpaper/<id>` instead and keeps the original file in `~/.dsh/skin-kit/wallpapers/`.
+**Wallpapers travel over HTTP, not inside the JS bundle.** User media is served from `/api/skin-kit/wallpaper/<id>` and stored under `~/.dsh/skin-kit/wallpapers/`; packaged defaults are served from `/api/skin-kit/asset/<skinId>` and live under `skins/assets/` in the plugin copy.
+
+**Each packaged asset is capped at 600 KB.** `npm test` fails when any file in `skins/assets/` crosses the limit. This keeps the first `npx github:` fetch fast instead of letting ten images turn a lightweight plugin into a multi-dozen-megabyte download.
 
 **CSS is compiled in the browser.** The skin compiler is a pure function shipped in the client bundle, so switching skins and dragging sliders never wait on a round trip. The three live parameters go one step further and become CSS variables (`--dsk-alpha` / `--dsk-blur` / `--dsk-brightness`), so a slider only changes one variable — the stylesheet is never rewritten.
 
@@ -95,7 +97,7 @@ Three decisions worth calling out:
 ## Development
 
 ```sh
-npm test        # 42 cases: compiler, profile wiring, HTTP routes, client DOM behaviour
+npm test        # 55 cases: compiler, profile wiring, HTTP routes, client DOM behaviour
 npm run build   # regenerate lib/client.js after editing src/
 ```
 
@@ -103,4 +105,4 @@ npm run build   # regenerate lib/client.js after editing src/
 
 ## License
 
-MIT. All built-in skins are original and procedurally generated; no third-party assets are bundled.
+The code is MIT-licensed. The ten packaged wallpapers were supplied by the project owner, who explicitly confirmed they may be distributed as this project's defaults; see [`skins/assets/README.md`](skins/assets/README.md).

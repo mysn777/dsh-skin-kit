@@ -1,0 +1,18 @@
+{
+  "id": "cold-anime",
+  "name": "冷峻次元",
+  "nameEn": "Cold Anime",
+  "tagline": "雪原灰蓝 · 冷冽高光 · 利落深色面板",
+  "description": "灰蓝雪景和人物剪影形成强烈冷感，深色面板压住画面亮部，冰蓝强调让按钮和链接保持清晰。",
+  "tags": ["dark", "anime", "snow", "cold"],
+  "mode": "dark",
+  "palette": {
+    "base": "#151924",
+    "accent": "#83b7e8",
+    "text": "#eef5ff"
+  },
+  "asset": "cold-anime.webp",
+  "backdrop": { "kind": "mesh", "duration": 34 },
+  "defaults": { "alpha": 0.66, "blur": 0, "brightness": 0.88 },
+  "builtin": true
+}

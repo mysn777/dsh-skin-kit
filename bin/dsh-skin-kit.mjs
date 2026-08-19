@@ -148,7 +148,7 @@ function cmdInstall(home, flags) {
   say(`  node_modules 入口：${dim(`${result.link.kind === 'link' ? '软链' : '复制'} → ${result.link.path}`)}`);
   say('');
   say(`${cyan('下一步')}：重启一次 DSH，然后打开 设置 →「皮肤工坊」。`);
-  say(dim('也可以直接命令行选一套：dsh-skin-kit use midnight-glass'));
+  say(dim('也可以直接命令行选一套：dsh-skin-kit use fuji-night'));
   return result;
 }
 

@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { compileSkin, clampParam, isValidSkinId, metaOf, normalizeParams, normalizeRecipe } from '../src/skin.mjs';
+import {
+  compileSkin,
+  clampParam,
+  isValidSkinId,
+  metaOf,
+  normalizeParams,
+  normalizeRecipe,
+  resolveWallpaper,
+} from '../src/skin.mjs';
 import { builtinSkinsDir } from '../src/store.mjs';
 import { buildTokens } from '../src/tokens.mjs';
 import { contrast, ensureVivid, fromHsl, toHsl } from '../src/color.mjs';
@@ -12,9 +20,40 @@ const builtins = readdirSync(builtinSkinsDir())
   .filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(builtinSkinsDir(), f), 'utf8')));
 
-test('内置皮肤有六套，且 id 各不相同', () => {
-  assert.equal(builtins.length, 6);
-  assert.equal(new Set(builtins.map((r) => r.id)).size, 6);
+const EXPECTED_BUILTIN_IDS = [
+  'bikini-breeze',
+  'chalk-cliffs',
+  'cloud-orbit',
+  'cold-anime',
+  'fuji-night',
+  'glacier-river',
+  'ocean-avenue',
+  'seaside-study',
+  'skyward-blue',
+  'twilight-lake',
+];
+
+test('内置皮肤由十张已确认可用的默认壁纸一对一生成', () => {
+  assert.equal(builtins.length, 10);
+  assert.equal(new Set(builtins.map((r) => r.id)).size, 10);
+  assert.deepEqual(builtins.map((r) => r.id).sort(), EXPECTED_BUILTIN_IDS);
+});
+
+test('每套内置皮肤都登记一张合法且不超过 600KB 的随包壁纸', () => {
+  const assetsDir = join(builtinSkinsDir(), 'assets');
+  const names = new Set();
+  for (const recipe of builtins) {
+    assert.match(recipe.asset, /^[a-z0-9-]+\.(webp|jpg|png)$/, `${recipe.id} 没有合法 asset`);
+    assert.ok(!names.has(recipe.asset), `${recipe.asset} 被多套内置皮肤重复使用`);
+    names.add(recipe.asset);
+    const file = join(assetsDir, recipe.asset);
+    assert.ok(existsSync(file), `${recipe.id} 登记的 ${recipe.asset} 不存在`);
+  }
+  for (const entry of readdirSync(assetsDir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const bytes = statSync(join(assetsDir, entry.name)).size;
+    assert.ok(bytes <= 600 * 1024, `${entry.name} 有 ${bytes} 字节，超过 600KB 闸门`);
+  }
 });
 
 test('每套内置皮肤都能编译出 CSS', () => {
@@ -64,6 +103,36 @@ test('非法皮肤 id 一律拒绝（不能被当成路径用）', () => {
 test('配方缺颜色时报错，而不是生成一套坏 CSS', () => {
   assert.throws(() => normalizeRecipe({ id: 'x', palette: { base: 'not-a-color', accent: '#fff' } }), /十六进制/);
   assert.throws(() => normalizeRecipe({ id: 'x' }), /palette/);
+});
+
+test('asset 文件名只接受小写 ASCII 图片名', () => {
+  const base = { id: 'asset-demo', palette: { base: '#101820', accent: '#5aa9ff' } };
+  for (const asset of ['wallpaper.webp', 'wallpaper-2.jpg', 'wallpaper2.png']) {
+    assert.equal(normalizeRecipe({ ...base, asset }).asset, asset);
+  }
+  for (const asset of ['../wallpaper.png', 'folder/wallpaper.png', 'wallpaper.jpeg', 'Wallpaper.png', 'wallpaper..png']) {
+    assert.throws(() => normalizeRecipe({ ...base, asset }), /asset/);
+  }
+});
+
+test('壁纸解析优先级是用户覆盖 > 配方 wallpaper > 配方 asset > 程序化背景', () => {
+  const base = {
+    id: 'asset-demo',
+    palette: { base: '#101820', accent: '#5aa9ff' },
+    asset: 'wallpaper.webp',
+  };
+  assert.deepEqual(resolveWallpaper(normalizeRecipe(base), { wallpapers: {} }), {
+    asset: 'wallpaper.webp',
+    type: 'image',
+  });
+
+  const recipeWallpaper = { id: 'aaaaaaaaaaaa', ext: 'jpg', type: 'image', name: 'recipe.jpg' };
+  const withRecipeWallpaper = normalizeRecipe({ ...base, wallpaper: recipeWallpaper });
+  assert.equal(resolveWallpaper(withRecipeWallpaper, { wallpapers: {} }).id, recipeWallpaper.id);
+
+  const override = { id: 'bbbbbbbbbbbb', ext: 'png', type: 'image', name: 'mine.png' };
+  assert.equal(resolveWallpaper(withRecipeWallpaper, { wallpapers: { 'asset-demo': override } }).id, override.id);
+  assert.equal(resolveWallpaper(withRecipeWallpaper, { wallpapers: { 'asset-demo': null } }), null);
 });
 
 test('传壁纸时改用媒体元素，并且路径原样带出去', () => {

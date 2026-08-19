@@ -55,6 +55,13 @@ const VERSION = (() => {
 /** 请求体上限，和壁纸上限一致再留一点余量。 */
 const MAX_BODY = MAX_WALLPAPER_BYTES + 1024 * 1024;
 
+/** 随包资产比用户壁纸更克制，只开放配方格式允许的三种静图。 */
+const ASSET_MIME = {
+  webp: 'image/webp',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+};
+
 function json(res, status, value) {
   const body = JSON.stringify(value);
   res.writeHead(status, {
@@ -148,14 +155,20 @@ function buildCss(home) {
   if (!recipe) return { ok: false, error: `配置里的皮肤 ${config.skin} 不存在` };
   const ref = resolveWallpaper(recipe, config);
   const compiled = compileSkin(recipe, config.params, {
-    wallpaper: ref ? { type: ref.type, src: `${API_PREFIX}/wallpaper/${ref.id}` } : undefined,
+    wallpaper: ref
+      ? {
+          type: ref.type,
+          src: ref.asset ? `${API_PREFIX}/asset/${recipe.id}` : `${API_PREFIX}/wallpaper/${ref.id}`,
+        }
+      : undefined,
   });
   return { ok: true, skin: compiled.id, css: compiled.css, media: compiled.media, params: compiled.params };
 }
 
 /** 构造全部路由。抽成纯函数是为了能在测试里直接跑，不必起真的 DSH。 */
-export function makeRoutes(homeOverride) {
+export function makeRoutes(homeOverride, options = {}) {
   const home = () => resolveHome(homeOverride);
+  const assetsDir = options.assetsDir ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skins', 'assets');
 
   const get = (path, run) => ({
     kind: 'exact',
@@ -309,6 +322,47 @@ export function makeRoutes(homeOverride) {
           'accept-ranges': 'none',
         });
         createReadStream(found.file).pipe(res);
+      },
+    },
+
+    // 伺服随插件分发的静图。URL 里只有 skinId，真正的文件名必须从已经过校验的
+    // 配方读取；绝不能把 URL 段直接拼到 assets 目录后面。
+    {
+      kind: 'prefix',
+      path: `${API_PREFIX}/asset`,
+      handler: (req, res) => {
+        if (!requireMethod(req, res, 'GET')) return;
+        if (!sameOrigin(req, res)) return;
+        const url = new URL(req.url, 'http://127.0.0.1');
+        const skinId = url.pathname.slice(`${API_PREFIX}/asset/`.length);
+        const recipe = getSkin(home(), skinId);
+        if (!recipe || !recipe.asset) {
+          json(res, 404, { ok: false, error: 'asset not found' });
+          return;
+        }
+        const ext = recipe.asset.slice(recipe.asset.lastIndexOf('.') + 1);
+        const mime = ASSET_MIME[ext];
+        if (!mime) {
+          json(res, 404, { ok: false, error: 'asset not found' });
+          return;
+        }
+        const file = join(assetsDir, recipe.asset);
+        let size;
+        try {
+          const stat = statSync(file);
+          if (!stat.isFile()) throw new Error('not a file');
+          size = stat.size;
+        } catch {
+          json(res, 404, { ok: false, error: 'asset not found' });
+          return;
+        }
+        res.writeHead(200, {
+          'content-type': mime,
+          'content-length': size,
+          'cache-control': 'public, max-age=31536000, immutable',
+          'accept-ranges': 'none',
+        });
+        createReadStream(file).pipe(res);
       },
     },
 

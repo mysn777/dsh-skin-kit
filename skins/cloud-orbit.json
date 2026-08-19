@@ -1,0 +1,18 @@
+{
+  "id": "cloud-orbit",
+  "name": "云海星球",
+  "nameEn": "Cloud Orbit",
+  "tagline": "黑色太空 · 蓝色地球 · 冷光界面",
+  "description": "从云层上方望向地球，近黑底色让界面保持克制，清亮蓝色负责交互重点，适合长时间使用。",
+  "tags": ["dark", "space", "earth", "blue"],
+  "mode": "dark",
+  "palette": {
+    "base": "#0b1726",
+    "accent": "#4cb5ff",
+    "text": "#edf7ff"
+  },
+  "asset": "cloud-orbit.webp",
+  "backdrop": { "kind": "stars", "density": 80, "seed": 27, "duration": 90 },
+  "defaults": { "alpha": 0.64, "blur": 0, "brightness": 0.9 },
+  "builtin": true
+}

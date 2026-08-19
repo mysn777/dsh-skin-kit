@@ -1,0 +1,18 @@
+{
+  "id": "chalk-cliffs",
+  "name": "白崖小径",
+  "nameEn": "Chalk Cliffs",
+  "tagline": "海岸草坡 · 温柔浅色 · 青绿高亮",
+  "description": "白崖、海面和草坡组成舒展的明亮背景，面板用偏暖浅色压住细节，青绿色强调与海岸景色呼应。",
+  "tags": ["light", "coast", "nature", "calm"],
+  "mode": "light",
+  "palette": {
+    "base": "#e8e2d1",
+    "accent": "#197b73",
+    "text": "#1e2c32"
+  },
+  "asset": "chalk-cliffs.webp",
+  "backdrop": { "kind": "gradient", "layers": ["linear-gradient(145deg, #f4efe3 0%, #b9d8d0 52%, #6aa89a 100%)"] },
+  "defaults": { "alpha": 0.76, "blur": 0, "brightness": 1 },
+  "builtin": true
+}

@@ -1,0 +1,18 @@
+{
+  "id": "fuji-night",
+  "name": "富士夜色",
+  "nameEn": "Fuji Night",
+  "tagline": "深蓝山影 · 暖光小店 · 安静夜色",
+  "description": "富士山与夜间小店构成安静的深蓝画面，面板保持低亮度，粉暖强调色取自夜景里的灯光。",
+  "tags": ["dark", "night", "mountain", "calm"],
+  "mode": "dark",
+  "palette": {
+    "base": "#10182b",
+    "accent": "#df7d9a",
+    "text": "#f3f5ff"
+  },
+  "asset": "fuji-night.webp",
+  "backdrop": { "kind": "mesh", "duration": 36 },
+  "defaults": { "alpha": 0.65, "blur": 0, "brightness": 0.92 },
+  "builtin": true
+}

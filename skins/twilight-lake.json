@@ -1,0 +1,18 @@
+{
+  "id": "twilight-lake",
+  "name": "暮色湖灯",
+  "nameEn": "Twilight Lake",
+  "tagline": "蓝调湖面 · 暖色路灯 · 安静剪影",
+  "description": "蓝调时刻的湖面和远山压低了画面噪声，路灯与人物形成暖色焦点，适合偏沉静的深色界面。",
+  "tags": ["dark", "twilight", "lake", "quiet"],
+  "mode": "dark",
+  "palette": {
+    "base": "#101b31",
+    "accent": "#ff7a59",
+    "text": "#eef4ff"
+  },
+  "asset": "twilight-lake.webp",
+  "backdrop": { "kind": "mesh", "duration": 38 },
+  "defaults": { "alpha": 0.64, "blur": 0, "brightness": 0.9 },
+  "builtin": true
+}

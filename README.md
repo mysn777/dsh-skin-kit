@@ -4,11 +4,9 @@
 
 [English](README.en.md) · [功能规划与架构](docs/规划.md) · [做自己的皮肤](docs/DIY指南.md)
 
-![皮肤工坊](docs/images/workshop-panel.png)
-
 ## 它能做什么
 
-- **六套内置皮肤**，风格互相拉开：玻璃、极光、赛博网格、深空、宣纸、终端绿。全部程序化生成，零素材、无版权风险，一套只有几 KB。
+- **十套内置壁纸皮肤**，一张壁纸对应一套完整配色：云海星球、比奇堡晴日、白崖小径、冷峻次元、冰川河谷、暮色湖灯、海岸霓虹、海边书屋、富士夜色、晴空仰望。
 - **换皮肤不用重启**。点一下卡片，界面立刻变。
 - **三个滑杆实时调参**：面板不透明度、壁纸模糊、壁纸亮度。拖动即时反馈，松手自动保存。
 - **自己的图片或视频一键变皮肤**。装了 ffmpeg 会自动压到合适体积，并从画面里采样出主色，配成整套面板配色——不是只换张壁纸，而是连按钮、气泡、侧栏、代码块一起换。
@@ -28,7 +26,7 @@ npx github:你的账号/dsh-skin-kit install
 
 ```sh
 npx github:你的账号/dsh-skin-kit list                 # 看有哪些皮肤
-npx github:你的账号/dsh-skin-kit use neon-grid        # 换皮肤
+npx github:你的账号/dsh-skin-kit use fuji-night        # 换皮肤
 npx github:你的账号/dsh-skin-kit set alpha=0.5 blur=12
 ```
 
@@ -42,18 +40,20 @@ dsh-skin-kit diy ./城市夜景.mp4 --name "夜行"      # 视频动态壁纸也
 > 需要 Node.js ≥ 18.17。**不需要** pnpm，也不需要任何构建工具——绝大多数 DSH 桌面端用户机器上没有 pnpm，所以这个工具自己完成 profile 接线。
 > ffmpeg 是可选的：装了就自动压缩和取色，没装也能用。
 
-## 六套内置皮肤
+## 十套内置皮肤
 
 | id | 名称 | 风格 |
 |---|---|---|
-| `midnight-glass` | 午夜玻璃 | 深蓝玻璃面板，默认带 6px 模糊 |
-| `aurora-flow` | 极光流 | 青绿与紫的光带缓慢横移 |
-| `neon-grid` | 霓虹网格 | 赛博朋克，透视网格向前滚 |
-| `deep-space` | 深空 | 近黑星野，最省眼睛也最省 GPU |
-| `rice-paper` | 宣纸 | 唯一的亮色皮肤，衬线字体 |
-| `terminal-green` | 终端绿 | 黑底绿字，CRT 扫描线，全等宽 |
-
-![霓虹网格](docs/images/neon-grid.png)
+| `bikini-breeze` | 比奇堡晴日 | 明亮海蓝、珊瑚橙点缀 |
+| `chalk-cliffs` | 白崖小径 | 海岸草坡、温柔浅色 |
+| `cloud-orbit` | 云海星球 | 黑色太空、蓝色地球 |
+| `cold-anime` | 冷峻次元 | 雪原灰蓝、冰蓝高光 |
+| `fuji-night` | 富士夜色 | 深蓝山影、暖光小店 |
+| `glacier-river` | 冰川河谷 | 雪山河流、青绿冷色 |
+| `ocean-avenue` | 海岸霓虹 | 紫红晚霞、街头路牌 |
+| `seaside-study` | 海边书屋 | 晴海书亭、暖木点缀 |
+| `skyward-blue` | 晴空仰望 | 蓝天树影、清透浅蓝 |
+| `twilight-lake` | 暮色湖灯 | 蓝调湖面、暖色路灯 |
 
 ## 命令一览
 
@@ -85,11 +85,13 @@ dsh-skin-kit（一个包，三重身份）
 
 **皮肤改的是设计令牌，不是类名。** DSH 前端所有颜色都读 `--dsw-*` CSS 变量，本工具覆盖其中全部 80 个。相比去命中 `.pI_x6G_frame` 这种构建期哈希类名，DSH 升级后不容易碎。
 
-**壁纸走 HTTP 路由，不塞进 JS。** DSH 只给插件一条 `/plugins/<id>/client.js` 静态路由，如果把视频 base64 内联，一个 7MB 的 mp4 会变成 10MB 的 JS。这里 host 半自己注册了 `/api/skin-kit/wallpaper/<id>`，壁纸原样躺在 `~/.dsh/skin-kit/wallpapers/`。
+**壁纸走 HTTP 路由，不塞进 JS。** 用户上传的素材走 `/api/skin-kit/wallpaper/<id>`，文件在 `~/.dsh/skin-kit/wallpapers/`；随包默认壁纸走 `/api/skin-kit/asset/<skinId>`，文件在插件的 `skins/assets/`。这样不会把图片或视频膨胀进 `client.js`。
+
+**随包资产单文件上限 600KB。** `npm test` 会扫描 `skins/assets/`，任何文件超限都直接失败。原因不是浏览器加载不了，而是项目要保持 `npx github:` 首次拉取够快；十张图如果不设闸门，很容易把一个轻量插件拖成几十 MB。
 
 **CSS 在浏览器里现算。** 皮肤编译器是纯函数，客户端自带一份，所以换皮肤和拖滑杆都不用等服务端往返。三个实时参数还进一步做成 CSS 变量（`--dsk-alpha` / `--dsk-blur` / `--dsk-brightness`），拖滑杆连样式表都不用重写，只改一个变量。
 
-数据都在 `~/.dsh/skin-kit/` 下：`config.json`（当前皮肤和参数）、`skins/*.json`（自建皮肤）、`wallpapers/`（壁纸原文件）。
+用户数据都在 `~/.dsh/skin-kit/` 下：`config.json`（当前皮肤和参数）、`skins/*.json`（自建皮肤）、`wallpapers/`（用户壁纸原文件）。十张默认壁纸随插件副本安装，不混进用户数据。
 
 ## 和 `@linxin666/dsh-skins` 的关系
 
@@ -100,7 +102,7 @@ DSH 生态里已经有 [`@linxin666/dsh-skins`](https://github.com/zhu1090093659
 ## 开发
 
 ```sh
-npm test              # 42 条用例：编译器、profile 接线、HTTP 路由、客户端 DOM 行为
+npm test              # 55 条用例：编译器、profile 接线、HTTP 路由、客户端 DOM 行为
 npm run build         # 重新生成 lib/client.js（改了 src/ 就要跑）
 ```
 
@@ -108,4 +110,4 @@ npm run build         # 重新生成 lib/client.js（改了 src/ 就要跑）
 
 ## 许可
 
-MIT。内置皮肤全部原创、程序化生成，不含任何第三方素材。
+代码使用 MIT 许可。十张随包壁纸由项目所有者提供，并已明确确认可作为本项目默认壁纸分发；素材说明见 [`skins/assets/README.md`](skins/assets/README.md)。

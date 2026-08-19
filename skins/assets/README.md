@@ -1,4 +1,18 @@
-# 内置皮肤的随包壁纸放这里
+# 内置皮肤随包壁纸
 
-约束见 docs/项目状态.md：单个文件不超过 600KB，只收 webp/jpg/png，文件名小写。
-仓库要能被 `npx github:` 快速拉取，素材体积直接决定拉取速度。
+本目录的十张 WebP 来自项目所有者在 2026-08-19 指定的桌面 JPG。项目所有者已明确确认没有侵权问题，并要求它们作为本项目默认壁纸随包分发。仓库只保留 1920×1080 的压缩版本，不保留桌面原图或原始元数据。
+
+| 配方 id | 随包文件 | 源文件名 |
+|---|---|---|
+| `bikini-breeze` | `bikini-breeze.webp` | `【哲风壁纸】动漫-卡通-比奇堡.jpg` |
+| `chalk-cliffs` | `chalk-cliffs.webp` | `【哲风壁纸】七姐妹白崖-小路.jpg` |
+| `cloud-orbit` | `cloud-orbit.webp` | `【哲风壁纸】云层-地球-太空.jpg` |
+| `cold-anime` | `cold-anime.webp` | `【哲风壁纸】二次元-冷峻-壁纸.jpg` |
+| `fuji-night` | `fuji-night.webp` | `【哲风壁纸】夜景-富士山.jpg` |
+| `glacier-river` | `glacier-river.webp` | `【哲风壁纸】冰川-壁纸-河流.jpg` |
+| `ocean-avenue` | `ocean-avenue.webp` | `【哲风壁纸】OceanAvenue-云彩.jpg` |
+| `seaside-study` | `seaside-study.webp` | `【哲风壁纸】书屋-大海-晴天.jpg` |
+| `skyward-blue` | `skyward-blue.webp` | `【哲风壁纸】仰视-天空-晴天.jpg` |
+| `twilight-lake` | `twilight-lake.webp` | `【哲风壁纸】傍晚路灯-山脉-水面.jpg` |
+
+约束：单个文件不超过 600KB，只收 webp/jpg/png，文件名使用小写 ASCII。仓库要能被 `npx github:` 快速拉取，素材体积直接决定首次安装速度；`npm test` 会执行这个体积闸门。

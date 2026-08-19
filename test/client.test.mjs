@@ -256,6 +256,26 @@ test('从服务端状态编译：皮肤 + 壁纸 → 可挂载对象', () => {
   assert.match(compiled.css, /--dsk-alpha: 0\.6;/);
 });
 
+test('配方带 asset 时编译出指向随包资产路由的图片媒体', () => {
+  const doc = makeDom();
+  const exported = loadBundle(doc);
+  const recipe = {
+    id: 'asset-demo',
+    name: 'Asset Demo',
+    mode: 'dark',
+    palette: { base: '#101010', accent: '#4ca6ff', text: '#ffffff' },
+    backdrop: { kind: 'mesh' },
+    defaults: { alpha: 0.7, blur: 0, brightness: 1 },
+    asset: 'solid-red.png',
+  };
+  const compiled = exported.__test.compileFromState({
+    config: { skin: recipe.id, params: recipe.defaults, wallpapers: {} },
+    skins: [recipe],
+  });
+  assert.equal(compiled.media.type, 'image');
+  assert.equal(compiled.media.src, '/api/skin-kit/asset/asset-demo');
+});
+
 test('配置里的按皮肤覆盖能盖过配方自带的壁纸', () => {
   const doc = makeDom();
   const exported = loadBundle(doc);

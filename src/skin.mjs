@@ -29,10 +29,26 @@ export const PARAM_SPEC = {
 };
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const ASSET_PATTERN = /^[a-z0-9-]+\.(?:webp|jpg|png)$/;
 
 /** 校验 id：只允许小写字母、数字和连字符，防止被当路径用。 */
 export function isValidSkinId(id) {
   return typeof id === 'string' && ID_PATTERN.test(id);
+}
+
+/**
+ * 校验随包壁纸文件名。
+ *
+ * asset 会被 host 半拿去 `skins/assets/` 里找文件，所以只允许一段小写 ASCII
+ * 文件名。这里不接受目录、`..`、大写扩展名或 jpeg，避免 URL 和磁盘两端各自
+ * 猜一套规则。
+ */
+export function normalizeAssetName(asset) {
+  if (asset === undefined || asset === null) return null;
+  if (typeof asset !== 'string' || !ASSET_PATTERN.test(asset)) {
+    throw new Error(`皮肤 asset 不合法：${String(asset)}（只允许小写 webp / jpg / png 文件名）`);
+  }
+  return asset;
 }
 
 /**
@@ -79,7 +95,8 @@ export function normalizeRecipe(recipe) {
       text: isHex(palette.text) ? palette.text : mode === 'dark' ? '#eaf0ff' : '#1a1a20',
     },
     backdrop: recipe.backdrop || { kind: 'mesh' },
-    // 壁纸属于皮肤本身：六张图做成六套皮肤时，切换皮肤要各自带回自己的壁纸，
+    asset: normalizeAssetName(recipe.asset),
+    // 壁纸属于皮肤本身：多张图做成多套皮肤时，切换皮肤要各自带回自己的壁纸，
     // 而不是共用一张全局壁纸互相覆盖。
     wallpaper: normalizeWallpaperRef(recipe.wallpaper),
     defaults: {
@@ -197,7 +214,7 @@ export function compileSkin(rawRecipe, params, options = {}) {
 /**
  * 解析某套皮肤实际该用的壁纸。
  *
- * 优先级：配置里的按皮肤覆盖 > 皮肤配方自带的壁纸 > 没有（用程序化背景）。
+ * 优先级：配置里的按皮肤覆盖 > 配方 wallpaper > 随包 asset > 程序化背景。
  * 覆盖表的存在是为了给内置皮肤换壁纸时不去改仓库里发出去的配方文件。
  *
  * @param {object|null} recipe 皮肤配方
@@ -210,7 +227,10 @@ export function resolveWallpaper(recipe, config) {
     // 显式存了 null 表示"这套皮肤不要壁纸"，要盖住配方自带的
     return normalizeWallpaperRef(overrides[recipe.id]);
   }
-  return normalizeWallpaperRef(recipe.wallpaper);
+  const wallpaper = normalizeWallpaperRef(recipe.wallpaper);
+  if (wallpaper) return wallpaper;
+  const asset = normalizeAssetName(recipe.asset);
+  return asset ? { asset, type: 'image' } : null;
 }
 
 /** 皮肤画廊卡片要用的元信息。 */

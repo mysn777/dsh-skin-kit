@@ -1,0 +1,18 @@
+{
+  "id": "seaside-study",
+  "name": "海边书屋",
+  "nameEn": "Seaside Study",
+  "tagline": "晴海书亭 · 暖木点缀 · 清爽浅色",
+  "description": "临海书亭把晴空、海面和暖木色放在同一幅画面里，浅蓝面板保持通透，暖橙强调呼应书亭。",
+  "tags": ["light", "seaside", "books", "bright"],
+  "mode": "light",
+  "palette": {
+    "base": "#dce9ee",
+    "accent": "#c4572d",
+    "text": "#18313d"
+  },
+  "asset": "seaside-study.webp",
+  "backdrop": { "kind": "gradient", "layers": ["linear-gradient(150deg, #eff7f8 0%, #9fd8e2 58%, #d29a68 100%)"] },
+  "defaults": { "alpha": 0.78, "blur": 0, "brightness": 1 },
+  "builtin": true
+}

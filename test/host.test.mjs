@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test, { after, before } from 'node:test';
 
 import { API_PREFIX, makeRoutes } from '../src/host/index.mjs';
-import { readConfig } from '../src/store.mjs';
+import { readConfig, saveUserSkin } from '../src/store.mjs';
+
+const FIXTURES_DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 /**
  * 用一台真的 http 服务器跑路由，不用起 DSH 就能验证 host 半。
@@ -38,7 +41,7 @@ let base;
 
 before(async () => {
   home = mkdtempSync(join(tmpdir(), 'dsh-skin-kit-host-'));
-  const routes = makeRoutes(home);
+  const routes = makeRoutes(home, { assetsDir: FIXTURES_DIR });
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname;
     const hit = matchRoute(routes, path);
@@ -69,7 +72,7 @@ test('GET /state 给出配置和全部皮肤配方', async () => {
   const state = await getJson(`${API_PREFIX}/state`);
   assert.equal(state.ok, true);
   assert.equal(state.config.skin, null);
-  assert.equal(state.skins.length, 6);
+  assert.equal(state.skins.length, 10);
   // 客户端要靠这些字段本地编译，缺一不可
   for (const skin of state.skins) {
     assert.ok(skin.palette.base && skin.palette.accent);
@@ -79,9 +82,9 @@ test('GET /state 给出配置和全部皮肤配方', async () => {
 });
 
 test('POST /config 换皮肤并落盘', async () => {
-  const next = await postJson(`${API_PREFIX}/config`, { skin: 'neon-grid' });
-  assert.equal(next.config.skin, 'neon-grid');
-  assert.equal(readConfig(home).skin, 'neon-grid', '必须真的写进 config.json');
+  const next = await postJson(`${API_PREFIX}/config`, { skin: 'fuji-night' });
+  assert.equal(next.config.skin, 'fuji-night');
+  assert.equal(readConfig(home).skin, 'fuji-night', '必须真的写进 config.json');
 });
 
 test('POST /config 会夹住越界参数', async () => {
@@ -92,8 +95,48 @@ test('POST /config 会夹住越界参数', async () => {
 
 test('GET /css 渲染出当前皮肤的样式表', async () => {
   const out = await getJson(`${API_PREFIX}/css`);
-  assert.equal(out.skin, 'neon-grid');
+  assert.equal(out.skin, 'fuji-night');
   assert.match(out.css, /body\[data-dsh-skin-kit\]/);
+});
+
+function saveAssetFixtureRecipe() {
+  return saveUserSkin(home, {
+    id: 'asset-fixture',
+    name: '资产路由夹具',
+    mode: 'dark',
+    palette: { base: '#101820', accent: '#ff4a3d', text: '#ffffff' },
+    backdrop: { kind: 'mesh' },
+    defaults: { alpha: 0.7, blur: 0, brightness: 1 },
+    asset: 'solid-red.png',
+  });
+}
+
+test('随包资产按 skinId 取回原字节、正确类型并带长缓存', async () => {
+  saveAssetFixtureRecipe();
+  await postJson(`${API_PREFIX}/config`, { skin: 'asset-fixture' });
+
+  const css = await getJson(`${API_PREFIX}/css`);
+  assert.equal(css.media.type, 'image');
+  assert.equal(css.media.src, `${API_PREFIX}/asset/asset-fixture`);
+
+  const served = await fetch(`${base}${API_PREFIX}/asset/asset-fixture`);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('content-type'), 'image/png');
+  assert.match(served.headers.get('cache-control'), /max-age=31536000/);
+  assert.deepEqual(Buffer.from(await served.arrayBuffer()), readFileSync(join(FIXTURES_DIR, 'solid-red.png')));
+});
+
+test('随包资产路由拒绝跨站请求', async () => {
+  saveAssetFixtureRecipe();
+  const res = await fetch(`${base}${API_PREFIX}/asset/asset-fixture`, {
+    headers: { 'sec-fetch-site': 'cross-site' },
+  });
+  assert.equal(res.status, 403);
+});
+
+test('资产 URL 里的路径穿越不会被拿来拼文件路径', async () => {
+  const res = await fetch(`${base}${API_PREFIX}/asset/..%2F..%2Fpackage.json`);
+  assert.equal(res.status, 404);
 });
 
 /** 一个最小的合法 PNG（1×1 透明像素）。 */
@@ -242,36 +285,37 @@ test('跨站请求被挡掉', async () => {
   const res = await fetch(`${base}${API_PREFIX}/config`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' },
-    body: JSON.stringify({ skin: 'deep-space' }),
+    body: JSON.stringify({ skin: 'cloud-orbit' }),
   });
   assert.equal(res.status, 403);
   assert.equal(readConfig(home).skin, before, '配置不应被跨站请求改动');
 });
 
-test('导出再导入，皮肤和壁纸都还在', async () => {
-  await postJson(`${API_PREFIX}/config`, { skin: 'neon-grid' });
+test('导出再导入，皮肤和随包资产引用都还在', async () => {
+  await postJson(`${API_PREFIX}/config`, { skin: 'fuji-night' });
   const before = (await getJson(`${API_PREFIX}/state`)).skins.length;
 
-  const exported = await postJson(`${API_PREFIX}/export`, { id: 'neon-grid' });
+  const exported = await postJson(`${API_PREFIX}/export`, { id: 'fuji-night' });
   assert.equal(exported.pack.format, 'dshskin');
-  assert.ok(exported.pack.wallpaper, '当前壁纸应当一起打包');
+  assert.equal(exported.pack.recipe.asset, 'fuji-night.webp');
 
-  const imported = await postJson(`${API_PREFIX}/import`, { pack: exported.pack, rename: 'neon-grid-copy' });
-  assert.equal(imported.id, 'neon-grid-copy');
+  const imported = await postJson(`${API_PREFIX}/import`, { pack: exported.pack, rename: 'fuji-night-copy' });
+  assert.equal(imported.id, 'fuji-night-copy');
   const state = await getJson(`${API_PREFIX}/state`);
   assert.equal(state.skins.length, before + 1);
-  assert.equal(state.config.skin, 'neon-grid-copy');
+  assert.equal(state.config.skin, 'fuji-night-copy');
+  assert.equal(state.skins.find((skin) => skin.id === 'fuji-night-copy').asset, 'fuji-night.webp');
 });
 
 test('自建皮肤删得掉，内置皮肤删不掉', async () => {
   const before = (await getJson(`${API_PREFIX}/state`)).skins.length;
-  const removed = await postJson(`${API_PREFIX}/skins/delete`, { id: 'neon-grid-copy' });
+  const removed = await postJson(`${API_PREFIX}/skins/delete`, { id: 'fuji-night-copy' });
   assert.equal(removed.ok, true);
-  const builtin = await postJson(`${API_PREFIX}/skins/delete`, { id: 'neon-grid' });
+  const builtin = await postJson(`${API_PREFIX}/skins/delete`, { id: 'fuji-night' });
   assert.equal(builtin.ok, false);
   const state = await getJson(`${API_PREFIX}/state`);
   assert.equal(state.skins.length, before - 1);
-  assert.ok(state.skins.some((s) => s.id === 'neon-grid'), '内置皮肤必须还在');
+  assert.ok(state.skins.some((s) => s.id === 'fuji-night'), '内置皮肤必须还在');
 });
 
 test('坏方法直接 405，不会误改状态', async () => {
