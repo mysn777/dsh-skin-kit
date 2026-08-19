@@ -13,6 +13,6 @@
   },
   "asset": "chalk-cliffs.webp",
   "backdrop": { "kind": "gradient", "layers": ["linear-gradient(145deg, #f4efe3 0%, #b9d8d0 52%, #6aa89a 100%)"] },
-  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1.6 },
+  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1 },
   "builtin": true
 }

@@ -38,7 +38,7 @@ test('内置皮肤由十张默认壁纸一对一生成，并共用桌面优先�
   assert.equal(new Set(builtins.map((r) => r.id)).size, 10);
   assert.deepEqual(builtins.map((r) => r.id).sort(), EXPECTED_BUILTIN_IDS);
   for (const recipe of builtins) {
-    assert.deepEqual(recipe.defaults, { alpha: 0.15, blur: 0, brightness: 1.6 }, `${recipe.id} 默认参数不一致`);
+    assert.deepEqual(recipe.defaults, { alpha: 0.15, blur: 0, brightness: 1 }, `${recipe.id} 默认参数不一致`);
   }
 });
 
@@ -90,8 +90,8 @@ test('参数越界会被夹回合法区间', () => {
   assert.equal(clampParam('alpha', 5), 1);
   assert.equal(clampParam('alpha', -3), 0.15);
   assert.equal(clampParam('blur', 999), 40);
-  assert.equal(clampParam('brightness', 'abc'), 1.6);
-  assert.deepEqual(normalizeParams({}), { alpha: 0.15, blur: 0, brightness: 1.6 });
+  assert.equal(clampParam('brightness', 'abc'), 1);
+  assert.deepEqual(normalizeParams({}), { alpha: 0.15, blur: 0, brightness: 1 });
   const params = normalizeParams({ alpha: 0.5 }, { alpha: 0.9, blur: 7, brightness: 0.8 });
   assert.equal(params.alpha, 0.5);
   assert.equal(params.blur, 7);

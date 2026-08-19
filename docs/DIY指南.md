@@ -44,7 +44,7 @@ dsh-skin-kit diy ./我的壁纸.jpg --name "我的皮肤"
 --no-activate         只生成不启用
 ```
 
-不传三个实时参数时，内置皮肤和今后新建的图片/视频 DIY 皮肤统一默认 `alpha=0.15`、`blur=0`、`brightness=1.6`；显式参数仍优先。
+不传三个实时参数时，内置皮肤和今后新建的图片/视频 DIY 皮肤统一默认 `alpha=0.15`、`blur=0`、`brightness=1`。其中 0px 不模糊，100% 不改变原片亮度；显式参数仍优先。
 
 没装 ffmpeg 也能跑，只是跳过图片优化和采样，配色回落到一套中性深色——这时候建议自己给 `--accent`。
 
@@ -64,7 +64,7 @@ dsh-skin-kit diy ./我的壁纸.jpg --name "我的皮肤"
     "text": "#e9f1ff"
   },
   "backdrop": { "kind": "mesh", "duration": 28 },
-  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1.6 }
+  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1 }
 }
 ```
 

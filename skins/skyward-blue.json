@@ -13,6 +13,6 @@
   },
   "asset": "skyward-blue.webp",
   "backdrop": { "kind": "gradient", "layers": ["linear-gradient(160deg, #eef7fc 0%, #a9d4ec 55%, #5b93bd 100%)"] },
-  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1.6 },
+  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1 },
   "builtin": true
 }
