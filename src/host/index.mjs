@@ -10,7 +10,9 @@
  *     路由，如果把视频塞进去，一个 7MB 的 mp4 会变成 10MB 的 JS。
  */
 
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { buildFromBytes, hasFfmpeg } from '../diy.mjs';
 import { compileSkin, metaOf, resolveWallpaper } from '../skin.mjs';
@@ -35,6 +37,20 @@ export const name = 'dsh-skin-kit';
 export const inject = ['webServer'];
 
 export const API_PREFIX = '/api/skin-kit';
+
+/**
+ * 插件自己的版本号。界面底部会显示它——装了新版却忘了重启 DSH（或者忘了重新
+ * install，DSH 加载的是 home 里的那份副本）时，靠肉眼比对界面长相很难发现，
+ * 显示一个版本号就一目了然。
+ */
+const VERSION = (() => {
+  try {
+    const here = dirname(fileURLToPath(import.meta.url));
+    return JSON.parse(readFileSync(join(here, '..', '..', 'package.json'), 'utf8')).version ?? '?';
+  } catch {
+    return '?';
+  }
+})();
 
 /** 请求体上限，和壁纸上限一致再留一点余量。 */
 const MAX_BODY = MAX_WALLPAPER_BYTES + 1024 * 1024;
@@ -116,6 +132,7 @@ function buildState(home) {
   const { skins, problems } = listSkins(home);
   return {
     ok: true,
+    version: VERSION,
     config,
     // 配方原样给出，另附画廊卡片要用的色卡
     skins: skins.map((recipe) => ({ ...recipe, swatch: metaOf(recipe).swatch })),

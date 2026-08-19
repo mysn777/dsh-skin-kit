@@ -230,7 +230,7 @@ function mb(n) {
 }
 
 function createSkinStore() {
-  var state = { status: 'loading', config: null, skins: [], problems: [], error: null, busy: false, notice: null };
+  var state = { status: 'loading', version: null, config: null, skins: [], problems: [], error: null, busy: false, notice: null };
   var listeners = [];
   var paramTimer = null;
 
@@ -812,6 +812,15 @@ function buildPanel(react, jsx, jsxs) {
         }),
       );
     }
+
+    children.push(
+      h('div', {
+        className: 'dsk-note',
+        children:
+          'dsh-skin-kit ' + (state.version ? 'v' + state.version : '版本未知') +
+          '　·　界面和皮肤都变了却看不到更新，多半是插件副本没换：重跑一次 install 再完全退出 DSH 重开。',
+      }),
+    );
 
     return h('div', { className: 'dsk-panel', children: children });
   };
