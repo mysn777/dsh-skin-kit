@@ -40,4 +40,5 @@ test('客户端自带皮肤编译器（换皮肤不必等服务端往返）', ()
   assert.match(source, /function compileSkin\(/);
   assert.match(source, /function buildTokens\(/);
   assert.match(source, /function renderBackdrop\(/);
+  assert.match(source, /\.dsk-panel\{[^}]*background:var\(--dsk-settings-bg/);
 });

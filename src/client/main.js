@@ -166,6 +166,12 @@ function wallpaperOf(state, recipe) {
   return { type: ref.type, src: src };
 }
 
+/** 壁纸区的人类可读名称；随包资产没有用户上传时才有的 name / id。 */
+function wallpaperLabel(ref) {
+  if (!ref) return '';
+  return ref.name || ref.asset || ref.id || '壁纸';
+}
+
 function compileFromState(state) {
   if (!state || !state.config || !state.config.skin) return null;
   var recipe = null;
@@ -255,12 +261,19 @@ function createSkinStore() {
     }
     var ref = recipe ? resolveWallpaper(recipe, s.config) : null;
     var p = s.config.params;
-    return [s.config.skin, ref ? ref.id : '-', p.alpha, p.blur, p.brightness, s.skins.length].join('|');
+    return [s.config.skin, ref ? ref.id || ref.asset : '-', p.alpha, p.blur, p.brightness, s.skins.length].join('|');
   }
 
   function adopt(next, remount) {
     var changed = signatureOf(next) !== signatureOf(state);
-    set({ status: 'ready', config: next.config, skins: next.skins, problems: next.problems || [], error: null });
+    set({
+      status: 'ready',
+      version: next.version || null,
+      config: next.config,
+      skins: next.skins,
+      problems: next.problems || [],
+      error: null,
+    });
     if (remount || changed) mountSkin(compileFromState(next));
   }
 
@@ -436,7 +449,7 @@ function createSkinStore() {
 // ---------------------------------------------------------------------------
 
 var PANEL_CSS = [
-  '.dsk-panel{display:flex;flex-direction:column;gap:20px;padding:16px 16px 40px;max-width:760px}',
+  '.dsk-panel{display:flex;flex-direction:column;gap:20px;padding:16px 16px 40px;max-width:760px;background:var(--dsk-settings-bg,var(--dsw-alias-bg-base));border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.18)}',
   '.dsk-h{display:flex;flex-direction:column;gap:4px}',
   '.dsk-h h2{margin:0;font-size:18px;font-weight:600;color:var(--dsw-alias-label-primary)}',
   '.dsk-h p{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
@@ -679,7 +692,7 @@ function buildPanel(react, jsx, jsxs) {
           h('div', {
             className: 'dsk-note',
             children: activeWallpaper
-              ? '这套皮肤的壁纸：' + (activeWallpaper.name || activeWallpaper.id) + '（' + activeWallpaper.type + '）'
+              ? '这套皮肤的壁纸：' + wallpaperLabel(activeWallpaper) + '（' + activeWallpaper.type + '）'
               : '这套皮肤没有壁纸，用的是它自带的程序化背景。',
           }),
           hs('div', {

@@ -110,7 +110,7 @@ function makeDom() {
 }
 
 /** 加载 bundle，返回它 export 出来的东西。 */
-function loadBundle(doc) {
+function loadBundle(doc, options = {}) {
   const loaded = {};
   const globals = {
     window: {
@@ -122,7 +122,7 @@ function loadBundle(doc) {
     },
     document: doc,
     console,
-    fetch: () => Promise.reject(new Error('本用例不打网络')),
+    fetch: options.fetch ?? (() => Promise.reject(new Error('本用例不打网络'))),
     MutationObserver: class {
       observe() {}
       disconnect() {}
@@ -274,6 +274,34 @@ test('配方带 asset 时编译出指向随包资产路由的图片媒体', () =
   });
   assert.equal(compiled.media.type, 'image');
   assert.equal(compiled.media.src, '/api/skin-kit/asset/asset-demo');
+  assert.equal(exported.__test.wallpaperLabel({ asset: 'solid-red.png', type: 'image' }), 'solid-red.png');
+});
+
+test('状态仓库保留 host 返回的插件版本号', async () => {
+  const doc = makeDom();
+  const recipe = {
+    id: 'version-demo',
+    name: 'Version Demo',
+    mode: 'dark',
+    palette: { base: '#101010', accent: '#4ca6ff', text: '#ffffff' },
+    backdrop: { kind: 'mesh' },
+    defaults: { alpha: 0.7, blur: 0, brightness: 1 },
+  };
+  const response = {
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve({
+      ok: true,
+      version: '0.2.0',
+      config: { skin: recipe.id, params: recipe.defaults, wallpapers: {} },
+      skins: [recipe],
+      problems: [],
+    }),
+  };
+  const exported = loadBundle(doc, { fetch: () => Promise.resolve(response) });
+  const store = exported.__test.createSkinStore();
+  await store.refresh(false);
+  assert.equal(store.getState().version, '0.2.0');
 });
 
 test('配置里的按皮肤覆盖能盖过配方自带的壁纸', () => {

@@ -77,7 +77,7 @@ export function buildClientSource() {
     '\t\texports.apply = apply;',
     '\t\texports.inject = ["slots"];',
     '\t\t// 内部把手，只给 test/client.test.mjs 用；DSH 运行时不读这个字段。',
-    '\t\texports.__test = { mountSkin, unmountSkin, pokeLiveVar, compileFromState, compileSkin, createSkinStore };',
+    '\t\texports.__test = { mountSkin, unmountSkin, pokeLiveVar, compileFromState, compileSkin, createSkinStore, wallpaperLabel };',
     '\t\treturn module.exports;',
     '\t},',
     '});',

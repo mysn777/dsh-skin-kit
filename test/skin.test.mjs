@@ -77,6 +77,7 @@ test('三个实时参数都以 CSS 变量出现，滑杆才能不重算样式表
   assert.match(css, /--dsk-alpha:/);
   assert.match(css, /--dsk-blur:/);
   assert.match(css, /--dsk-brightness:/);
+  assert.match(css, /--dsk-settings-bg: rgba\([^;]+, 0\.9\);/, '皮肤工坊背景必须固定为 90% 不透明度');
   // 面板底色必须引用变量，而不是把透明度写死成十六进制
   assert.match(css, /--dsw-alias-bg-base: rgb\(\d+ \d+ \d+ \/ var\(--dsk-alpha/);
   assert.match(css, /filter: blur\(calc\(var\(--dsk-blur/);
