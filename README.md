@@ -21,7 +21,7 @@
 
 ```sh
 # 装进 DSH（默认桌面端 profile，其次 web）
-npx github:OWNER/dsh-skin-kit install
+npx github:mysn777/dsh-skin-kit install
 
 # 重启一次 DSH，然后打开 设置 →「皮肤工坊」
 ```
@@ -29,9 +29,9 @@ npx github:OWNER/dsh-skin-kit install
 不想开界面也行：
 
 ```sh
-npx github:OWNER/dsh-skin-kit list                 # 看有哪些皮肤
-npx github:OWNER/dsh-skin-kit use fuji-night        # 换皮肤
-npx github:OWNER/dsh-skin-kit set alpha=0.5 blur=12
+npx github:mysn777/dsh-skin-kit list                 # 看有哪些皮肤
+npx github:mysn777/dsh-skin-kit use fuji-night        # 换皮肤
+npx github:mysn777/dsh-skin-kit set alpha=0.5 blur=12
 ```
 
 把自己的素材变成皮肤：

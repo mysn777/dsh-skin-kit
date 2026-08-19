@@ -5,7 +5,7 @@
 `install` 会把插件复制到 DSH home。源码更新后请重新安装，并完全退出 DSH Desktop 后再重开：
 
 ```sh
-npx github:<你的账号>/dsh-skin-kit install --profile desktop
+npx github:mysn777/dsh-skin-kit install --profile desktop
 ```
 
 皮肤工坊底部的版本号应与发布版本一致。

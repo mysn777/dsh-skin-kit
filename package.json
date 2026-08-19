@@ -4,6 +4,14 @@
   "description": "DeepSeek Harness (DSH) skin toolbox: ten built-in wallpaper skins, a live tuning panel inside DSH settings, and a DIY generator that turns your own image or video into a skin.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mysn777/dsh-skin-kit.git"
+  },
+  "homepage": "https://github.com/mysn777/dsh-skin-kit#readme",
+  "bugs": {
+    "url": "https://github.com/mysn777/dsh-skin-kit/issues"
+  },
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
@@ -36,6 +44,8 @@
     "skins",
     "docs",
     "cordis.patch.yml",
+    "ASSET_LICENSE.md",
+    "CHANGELOG.md",
     "README.md",
     "README.en.md",
     "LICENSE"

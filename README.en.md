@@ -21,7 +21,7 @@ A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 
 ```sh
 # Install into DSH (desktop profile by default, then web)
-npx github:OWNER/dsh-skin-kit install
+npx github:mysn777/dsh-skin-kit install
 
 # Restart DSH once, then open Settings → 皮肤工坊 (Skin Workshop)
 ```
@@ -29,9 +29,9 @@ npx github:OWNER/dsh-skin-kit install
 Prefer the terminal?
 
 ```sh
-npx github:OWNER/dsh-skin-kit list
-npx github:OWNER/dsh-skin-kit use fuji-night
-npx github:OWNER/dsh-skin-kit set alpha=0.5 blur=12
+npx github:mysn777/dsh-skin-kit list
+npx github:mysn777/dsh-skin-kit use fuji-night
+npx github:mysn777/dsh-skin-kit set alpha=0.5 blur=12
 ```
 
 Turn your own media into a skin:
