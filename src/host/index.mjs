@@ -1,0 +1,306 @@
+/**
+ * DSH host 半：注册 `/api/skin-kit/*` 路由。
+ *
+ * 设计原则：
+ *  1. 只用 node 内置模块。插件被放进 profile 的 node_modules 后，`@deepseek-ai/*`
+ *     不保证解析得到（桌面端 profile 就没有），import 一个解析不到的包会让整个
+ *     DSH 启动失败。
+ *  2. 任何异常都不往外抛。路由挂载失败只打日志——皮肤挂了不该连累 DSH 起不来。
+ *  3. 壁纸走 HTTP 路由伺服，不内联进 client.js：DSH 只给插件一条 client.js 静态
+ *     路由，如果把视频塞进去，一个 7MB 的 mp4 会变成 10MB 的 JS。
+ */
+
+import { createReadStream, statSync } from 'node:fs';
+
+import { compileSkin, metaOf } from '../skin.mjs';
+import {
+  MAX_WALLPAPER_BYTES,
+  WALLPAPER_TYPES,
+  deleteUserSkin,
+  exportSkin,
+  findWallpaper,
+  getSkin,
+  importSkin,
+  listSkins,
+  pruneWallpapers,
+  readConfig,
+  resolveHome,
+  saveUserSkin,
+  saveWallpaper,
+  writeConfig,
+} from '../store.mjs';
+
+export const name = 'dsh-skin-kit';
+export const inject = ['webServer'];
+
+export const API_PREFIX = '/api/skin-kit';
+
+/** 请求体上限，和壁纸上限一致再留一点余量。 */
+const MAX_BODY = MAX_WALLPAPER_BYTES + 1024 * 1024;
+
+function json(res, status, value) {
+  const body = JSON.stringify(value);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-length': Buffer.byteLength(body),
+  });
+  res.end(body);
+}
+
+/**
+ * 同源闸门。浏览器会带 Sec-Fetch-Site；带了但不是同源就拒。没带（老浏览器、
+ * curl）时退回比对 Origin 的 host。目的是别让任意网页跨站调本机接口改配置。
+ */
+function sameOrigin(req, res) {
+  const site = req.headers['sec-fetch-site'];
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') {
+    json(res, 403, { ok: false, error: 'cross-site request rejected' });
+    return false;
+  }
+  const origin = req.headers.origin;
+  if (origin) {
+    try {
+      if (new URL(origin).host !== req.headers.host) {
+        json(res, 403, { ok: false, error: 'cross-origin request rejected' });
+        return false;
+      }
+    } catch {
+      json(res, 403, { ok: false, error: 'bad origin' });
+      return false;
+    }
+  }
+  return true;
+}
+
+function requireMethod(req, res, method) {
+  if (req.method === method) return true;
+  json(res, 405, { ok: false, error: `expected ${method}` });
+  return false;
+}
+
+/** 收取请求体（二进制）。超限直接掐断，避免被撑爆内存。 */
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(new Error('请求体过大'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+async function readJsonBody(req) {
+  const raw = await readBody(req);
+  if (raw.length === 0) return {};
+  return JSON.parse(raw.toString('utf8'));
+}
+
+/**
+ * 当前状态：配置 + 完整皮肤配方清单。
+ *
+ * 这里故意**不**返回编译好的 CSS：客户端自带同一份编译器，本地现算，换皮肤和
+ * 拖滑杆都不用等一次网络往返。服务端只负责持久化和列清单。
+ */
+function buildState(home) {
+  const config = readConfig(home);
+  const { skins, problems } = listSkins(home);
+  return {
+    ok: true,
+    config,
+    // 配方原样给出，另附画廊卡片要用的色卡
+    skins: skins.map((recipe) => ({ ...recipe, swatch: metaOf(recipe).swatch })),
+    problems,
+  };
+}
+
+/** 服务端渲染一次当前皮肤的 CSS：给排查和自动化验证用（curl 一下就能看到）。 */
+function buildCss(home) {
+  const config = readConfig(home);
+  if (!config.skin) return { ok: true, skin: null, css: null, media: null };
+  const recipe = getSkin(home, config.skin);
+  if (!recipe) return { ok: false, error: `配置里的皮肤 ${config.skin} 不存在` };
+  const compiled = compileSkin(recipe, config.params, {
+    wallpaper: config.wallpaper
+      ? { type: config.wallpaper.type, src: `${API_PREFIX}/wallpaper/${config.wallpaper.id}` }
+      : undefined,
+  });
+  return { ok: true, skin: compiled.id, css: compiled.css, media: compiled.media, params: compiled.params };
+}
+
+/** 构造全部路由。抽成纯函数是为了能在测试里直接跑，不必起真的 DSH。 */
+export function makeRoutes(homeOverride) {
+  const home = () => resolveHome(homeOverride);
+
+  const get = (path, run) => ({
+    kind: 'exact',
+    path,
+    handler: (req, res) => {
+      if (!requireMethod(req, res, 'GET')) return;
+      if (!sameOrigin(req, res)) return;
+      Promise.resolve()
+        .then(() => run(req))
+        .then(
+          (value) => json(res, 200, value),
+          (error) => json(res, 500, { ok: false, error: String(error && error.message ? error.message : error) }),
+        );
+    },
+  });
+
+  const post = (path, run) => ({
+    kind: 'exact',
+    path,
+    handler: (req, res) => {
+      if (!requireMethod(req, res, 'POST')) return;
+      if (!sameOrigin(req, res)) return;
+      readJsonBody(req)
+        .then((body) => run(body && typeof body === 'object' ? body : {}, req))
+        .then(
+          (value) => json(res, 200, value),
+          (error) => json(res, 400, { ok: false, error: String(error && error.message ? error.message : error) }),
+        );
+    },
+  });
+
+  return [
+    // 当前状态：配置 + 皮肤清单
+    get(`${API_PREFIX}/state`, () => buildState(home())),
+
+    // 服务端渲染的当前 CSS：排查和自动化验证用
+    get(`${API_PREFIX}/css`, () => buildCss(home())),
+
+    // 改配置：换皮肤、调参数、换壁纸，都走这里
+    post(`${API_PREFIX}/config`, (body) => {
+      writeConfig(home(), body);
+      return buildState(home());
+    }),
+
+    // 存一份用户皮肤（DIY 生成的配方）
+    post(`${API_PREFIX}/skins/save`, (body) => {
+      const recipe = saveUserSkin(home(), body.recipe ?? body);
+      return { ok: true, id: recipe.id, state: buildState(home()) };
+    }),
+
+    // 删一份用户皮肤
+    post(`${API_PREFIX}/skins/delete`, (body) => {
+      const removed = deleteUserSkin(home(), body.id);
+      return { ok: removed, state: buildState(home()) };
+    }),
+
+    // 导出 .dshskin
+    post(`${API_PREFIX}/export`, (body) => ({ ok: true, pack: exportSkin(home(), body.id) })),
+
+    // 导入 .dshskin
+    post(`${API_PREFIX}/import`, (body) => {
+      const result = importSkin(home(), body.pack ?? body, { rename: body.rename });
+      if (body.activate !== false) {
+        writeConfig(home(), {
+          skin: result.recipe.id,
+          params: result.params,
+          wallpaper: result.wallpaper ?? null,
+        });
+      }
+      return { ok: true, id: result.recipe.id, state: buildState(home()) };
+    }),
+
+    // 清理没人引用的壁纸
+    post(`${API_PREFIX}/prune`, () => ({ ok: true, removed: pruneWallpapers(home()) })),
+
+    // 上传壁纸：原始字节直传，?ext=mp4&name=xxx
+    {
+      kind: 'exact',
+      path: `${API_PREFIX}/wallpaper`,
+      handler: (req, res) => {
+        if (!requireMethod(req, res, 'POST')) return;
+        if (!sameOrigin(req, res)) return;
+        const url = new URL(req.url, 'http://127.0.0.1');
+        const ext = (url.searchParams.get('ext') ?? '').toLowerCase();
+        const label = url.searchParams.get('name') ?? '';
+        readBody(req)
+          .then((bytes) => {
+            const saved = saveWallpaper(home(), bytes, ext, label);
+            json(res, 200, { ok: true, wallpaper: saved });
+          })
+          .catch((error) => json(res, 400, { ok: false, error: String(error && error.message ? error.message : error) }));
+      },
+    },
+
+    // 伺服壁纸文件：客户端 <img src> / <video src> 直接指这里
+    {
+      kind: 'prefix',
+      path: `${API_PREFIX}/wallpaper/`,
+      handler: (req, res) => {
+        if (!requireMethod(req, res, 'GET')) return;
+        const url = new URL(req.url, 'http://127.0.0.1');
+        const id = url.pathname.slice(`${API_PREFIX}/wallpaper/`.length);
+        const found = findWallpaper(home(), id);
+        if (!found) {
+          json(res, 404, { ok: false, error: 'wallpaper not found' });
+          return;
+        }
+        let size;
+        try {
+          size = statSync(found.file).size;
+        } catch {
+          json(res, 404, { ok: false, error: 'wallpaper not found' });
+          return;
+        }
+        // 内容哈希做文件名，同一 id 内容永不变，可以长缓存
+        res.writeHead(200, {
+          'content-type': found.mime,
+          'content-length': size,
+          'cache-control': 'public, max-age=31536000, immutable',
+          'accept-ranges': 'none',
+        });
+        createReadStream(found.file).pipe(res);
+      },
+    },
+
+    // 供排查用：支持的壁纸格式和体积上限
+    get(`${API_PREFIX}/limits`, () => ({
+      ok: true,
+      types: WALLPAPER_TYPES,
+      maxBytes: MAX_WALLPAPER_BYTES,
+    })),
+  ];
+}
+
+/** cordis 插件入口。 */
+export function apply(ctx) {
+  try {
+    const routes = makeRoutes();
+    ctx.inject(['webServer'], (wctx) => {
+      const disposers = [];
+      wctx.effect(() => {
+        for (const route of routes) {
+          try {
+            disposers.push(wctx.webServer.register(route));
+          } catch (error) {
+            console.warn(`[dsh-skin-kit] 路由 ${route.path} 注册失败：${error && error.message}`);
+          }
+        }
+        return () => {
+          for (const dispose of disposers.splice(0)) {
+            try {
+              dispose();
+            } catch {
+              /* 卸载失败不阻断 */
+            }
+          }
+        };
+      }, 'dsh-skin-kit: api routes');
+    });
+  } catch (error) {
+    console.error('[dsh-skin-kit] host 半启动失败（皮肤不可用，但 DSH 继续运行）:', error);
+  }
+}
+
+export { getSkin };

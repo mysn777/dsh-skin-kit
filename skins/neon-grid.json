@@ -1,0 +1,17 @@
+{
+  "id": "neon-grid",
+  "name": "霓虹网格",
+  "nameEn": "Neon Grid",
+  "tagline": "赛博朋克 · 紫粉地平线 · 透视网格向前滚",
+  "description": "地平线一团粉紫光晕，下半屏是不断向前推进的透视网格。整套配色饱和度高，是六套里最张扬的一个。",
+  "tags": ["dark", "cyberpunk", "neon", "animated"],
+  "mode": "dark",
+  "palette": {
+    "base": "#140626",
+    "accent": "#ff4fd8",
+    "text": "#ffe9fb"
+  },
+  "backdrop": { "kind": "grid", "duration": 12, "horizon": 60 },
+  "defaults": { "alpha": 0.74, "blur": 0, "brightness": 0.95 },
+  "builtin": true
+}

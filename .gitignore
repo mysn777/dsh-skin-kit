@@ -1,0 +1,14 @@
+node_modules/
+npm-debug.log*
+*.tgz
+
+# 本地产物与临时目录
+tmp/
+.DS_Store
+Thumbs.db
+
+# 用户自己导出的分享包，不进仓库
+*.dshskin
+
+# 注意：lib/client.js 是构建产物，但**要提交**。
+# 用户直接从仓库安装，不会跑 npm run build。

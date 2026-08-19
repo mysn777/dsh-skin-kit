@@ -1,0 +1,103 @@
+# 做自己的皮肤
+
+三条路，从省事到彻底自定义。
+
+## 一、界面里选一张图（最省事）
+
+设置 →「皮肤工坊」→ 壁纸 →「选择图片或视频」。
+
+选完立刻生效。这条路只换壁纸，配色沿用当前皮肤。想要配色也跟着壁纸走，用下面的命令行。
+
+支持 png / jpg / webp / gif / avif / mp4 / webm，单个文件上限 120MB。壁纸存在 `~/.dsh/skin-kit/wallpapers/`，走 HTTP 路由伺服，不会打进插件代码，所以大文件不会拖慢 DSH 启动。
+
+## 二、命令行生成一整套（推荐）
+
+```sh
+dsh-skin-kit diy ./我的壁纸.jpg --name "我的皮肤"
+```
+
+它做四件事：
+
+1. **压缩**（需要 ffmpeg）。图片缩到最宽 2560px，视频缩到最宽 1280px、24fps、去掉音轨、CRF 30。实测一段 1920×1080 的 15 秒视频从 7.2MB 压到 1.2MB。
+2. **采样配色**。把素材缩到 48×48 读原始像素：平均色当底色，最鲜艳的像素当强调色。视频会跨 6 帧采样，避免只看第一秒撞上一个灰镜头。
+3. **兜底**。采到的强调色太灰会被自动提饱和度和亮度——强调色是按钮和链接的颜色，灰的等于没有重点。
+4. **生成并启用**皮肤，写进 `~/.dsh/skin-kit/skins/<id>.json`。
+
+常用参数：
+
+```sh
+--name "中文名"        显示名
+--id my-skin          英文 id（默认从文件名推）
+--accent "#ff5522"    手动指定强调色，覆盖采样结果
+--base "#101318"      手动指定面板底色
+--mode dark|light     强制深色或浅色，默认按画面亮度判断
+--alpha 0.6           面板不透明度 0.15–1
+--blur 12             壁纸模糊 0–40 px
+--brightness 0.85     壁纸亮度 0.2–1.6
+--no-optimize         跳过压缩，用原文件
+--no-activate         只生成不启用
+```
+
+没装 ffmpeg 也能跑，只是跳过压缩和采样，配色回落到一套中性深色——这时候建议自己给 `--accent`。
+
+## 三、手写配方（完全控制）
+
+皮肤就是一个 JSON。放进 `~/.dsh/skin-kit/skins/<id>.json` 即可被识别：
+
+```json
+{
+  "id": "my-skin",
+  "name": "我的皮肤",
+  "tagline": "一句话介绍",
+  "mode": "dark",
+  "palette": {
+    "base": "#0c1426",
+    "accent": "#5aa9ff",
+    "text": "#e9f1ff"
+  },
+  "backdrop": { "kind": "mesh", "duration": 28 },
+  "defaults": { "alpha": 0.68, "blur": 6, "brightness": 1 }
+}
+```
+
+`palette` 三个颜色会展开成 DSH 全部 80 个 `--dsw-*` 设计令牌，面板、按钮、气泡、侧栏、代码块、滚动条都跟着走。
+
+### backdrop 可选类型
+
+| kind | 说明 | 可调 |
+|---|---|---|
+| `mesh` | 几坨大范围径向渐变缓慢呼吸 | `duration` |
+| `aurora` | 两层光带各自漂移 | `duration` |
+| `grid` | 地平线光晕 + 透视网格滚动 | `duration`、`horizon`（0–100） |
+| `stars` | 生成式 SVG 星野 | `density`、`seed`、`duration` |
+| `gradient` | 静态渐变，最省电 | `layers`（CSS 渐变字符串数组） |
+| `image` / `video` | 用壁纸，一般由配置里的 wallpaper 接管 | `fit`、`position`、`filter` |
+
+`gradient` 的 `layers` 直接写 CSS，可以塞 `repeating-linear-gradient` 做扫描线、纸纹之类的效果——内置的宣纸和终端绿就是这么做的，可以照抄 [`skins/rice-paper.json`](../skins/rice-paper.json)、[`skins/terminal-green.json`](../skins/terminal-green.json)。
+
+### 可选字段
+
+```json
+"font": {
+  "ui": "\"Songti SC\", serif",
+  "code": "\"Cascadia Mono\", monospace"
+}
+```
+
+改完保存，DSH 里几秒内生效（面板开着会立刻刷新）。配方有语法错误不会让 DSH 崩，只会在工坊面板底部列出"有问题的皮肤文件"。
+
+## 四、分享出去
+
+```sh
+dsh-skin-kit export my-skin --out my-skin.dshskin
+```
+
+`.dshskin` 是单个 JSON 文件，配方、当前参数和壁纸（base64）都在里面。对方：
+
+```sh
+dsh-skin-kit import my-skin.dshskin
+```
+
+或者在工坊面板里点「导入 .dshskin」。
+
+壁纸会显著撑大文件——一段压缩后 1.2MB 的视频，导出包大约 1.7MB。想只分享配色，`--no-activate` 生成后手动删掉配置里的壁纸再导出即可。

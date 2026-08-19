@@ -1,0 +1,17 @@
+{
+  "id": "midnight-glass",
+  "name": "午夜玻璃",
+  "nameEn": "Midnight Glass",
+  "tagline": "深蓝玻璃面板 · 冷光高亮 · 缓慢呼吸的色团",
+  "description": "把 DSH 的面板变成半透明玻璃，底下压一层缓慢移动的深蓝色团。默认带一点模糊，模糊滑杆越往右越像磨砂玻璃。",
+  "tags": ["dark", "glass", "blue", "calm"],
+  "mode": "dark",
+  "palette": {
+    "base": "#0c1426",
+    "accent": "#5aa9ff",
+    "text": "#e9f1ff"
+  },
+  "backdrop": { "kind": "mesh", "duration": 28 },
+  "defaults": { "alpha": 0.68, "blur": 6, "brightness": 1 },
+  "builtin": true
+}
