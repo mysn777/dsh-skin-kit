@@ -54,6 +54,8 @@ dsh-skin-kit diy ./city-night.mp4 --name "Night drive"
 | `skyward-blue` | Skyward Blue | Blue sky and tree canopy |
 | `twilight-lake` | Twilight Lake | Blue-hour water and warm lamps |
 
+All ten built-ins and future image/video DIY skins default to 15% main-UI opacity, 0px blur and 160% wallpaper brightness. Manual slider or CLI values still override these defaults.
+
 ## Commands
 
 | Command | What it does |

@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 
 import { darken, ensureVivid, isDark, lighten, luminance, mix, readableOn, toHex } from './color.mjs';
+import { PARAM_SPEC } from './skin.mjs';
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'tif', 'tiff']);
 const VIDEO_EXT = new Set(['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v']);
@@ -218,9 +219,9 @@ export function buildFromMedia(file, options = {}) {
     // 壁纸没设时的兜底背景：用同一套配色画个渐变，不至于变成纯黑
     backdrop: { kind: 'mesh', duration: 30 },
     defaults: {
-      alpha: options.alpha ?? (type === 'video' ? 0.66 : 0.72),
-      blur: options.blur ?? 0,
-      brightness: options.brightness ?? (palette.mode === 'dark' ? 0.9 : 1),
+      alpha: options.alpha ?? PARAM_SPEC.alpha.default,
+      blur: options.blur ?? PARAM_SPEC.blur.default,
+      brightness: options.brightness ?? PARAM_SPEC.brightness.default,
     },
     builtin: false,
   };

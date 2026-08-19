@@ -13,6 +13,6 @@
   },
   "asset": "twilight-lake.webp",
   "backdrop": { "kind": "mesh", "duration": 38 },
-  "defaults": { "alpha": 0.64, "blur": 0, "brightness": 0.9 },
+  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1.6 },
   "builtin": true
 }

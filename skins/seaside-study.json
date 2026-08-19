@@ -13,6 +13,6 @@
   },
   "asset": "seaside-study.webp",
   "backdrop": { "kind": "gradient", "layers": ["linear-gradient(150deg, #eff7f8 0%, #9fd8e2 58%, #d29a68 100%)"] },
-  "defaults": { "alpha": 0.78, "blur": 0, "brightness": 1 },
+  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1.6 },
   "builtin": true
 }

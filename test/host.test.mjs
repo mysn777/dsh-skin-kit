@@ -72,6 +72,7 @@ test('GET /state 给出配置和全部皮肤配方', async () => {
   const state = await getJson(`${API_PREFIX}/state`);
   assert.equal(state.ok, true);
   assert.equal(state.config.skin, null);
+  assert.deepEqual(state.config.params, { alpha: 0.15, blur: 0, brightness: 1.6 });
   assert.equal(state.skins.length, 10);
   // 客户端要靠这些字段本地编译，缺一不可
   for (const skin of state.skins) {
@@ -199,6 +200,7 @@ test('recolor=1 会顺带生成一套新皮肤并启用（界面版的 diy）', 
   const created = result.state.skins.find((s) => s.id === result.skin);
   assert.equal(created.builtin, false);
   assert.equal(created.name, '我的壁纸', '显示名保留中文原名');
+  assert.deepEqual(created.defaults, { alpha: 0.15, blur: 0, brightness: 1.6 });
 });
 
 test('加两张素材 = 皮肤库里多两张卡，互相切换各自带回自己的壁纸', async (t) => {

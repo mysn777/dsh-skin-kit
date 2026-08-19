@@ -27,12 +27,12 @@ export const PARAM_SPEC = {
     min: 0.15,
     max: 1,
     step: 0.01,
-    default: 0.72,
+    default: 0.15,
     label: '主界面面板不透明度',
     hint: '越小壁纸越清楚；设置界面固定为 70%',
   },
   blur: { min: 0, max: 40, step: 1, default: 0, label: '壁纸模糊', hint: '玻璃拟态的关键，单位 px' },
-  brightness: { min: 0.2, max: 1.6, step: 0.01, default: 1, label: '壁纸亮度', hint: '压暗壁纸可让文字更清楚' },
+  brightness: { min: 0.2, max: 1.6, step: 0.01, default: 1.6, label: '壁纸亮度', hint: '压暗壁纸可让文字更清楚' },
 };
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;

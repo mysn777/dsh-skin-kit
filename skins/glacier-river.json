@@ -13,6 +13,6 @@
   },
   "asset": "glacier-river.webp",
   "backdrop": { "kind": "aurora", "duration": 42 },
-  "defaults": { "alpha": 0.66, "blur": 0, "brightness": 0.92 },
+  "defaults": { "alpha": 0.15, "blur": 0, "brightness": 1.6 },
   "builtin": true
 }
