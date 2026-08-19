@@ -2,7 +2,11 @@
 
 A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). **Install once, then everything happens in the UI.**
 
-[中文](README.md) · [Make your own skin](docs/DIY指南.md)
+[中文](README.md) · [Make your own skin](docs/DIY指南.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+
+[![Node.js >=18.17](https://img.shields.io/badge/node-%3E%3D18.17-339933)](https://nodejs.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+![DSH Desktop with dsh-skin-kit](docs/images/workshop-current.png)
 
 ## What it does
 
@@ -17,7 +21,7 @@ A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 
 ```sh
 # Install into DSH (desktop profile by default, then web)
-npx github:your-account/dsh-skin-kit install
+npx github:OWNER/dsh-skin-kit install
 
 # Restart DSH once, then open Settings → 皮肤工坊 (Skin Workshop)
 ```
@@ -25,9 +29,9 @@ npx github:your-account/dsh-skin-kit install
 Prefer the terminal?
 
 ```sh
-npx github:your-account/dsh-skin-kit list
-npx github:your-account/dsh-skin-kit use fuji-night
-npx github:your-account/dsh-skin-kit set alpha=0.5 blur=12
+npx github:OWNER/dsh-skin-kit list
+npx github:OWNER/dsh-skin-kit use fuji-night
+npx github:OWNER/dsh-skin-kit set alpha=0.5 blur=12
 ```
 
 Turn your own media into a skin:
@@ -36,6 +40,8 @@ Turn your own media into a skin:
 dsh-skin-kit diy ./wallpaper.jpg --name "My skin"
 dsh-skin-kit diy ./city-night.mp4 --name "Night drive"
 ```
+
+For more static or animated wallpapers, see [哲风壁纸](https://haowallpaper.com/homeView). It is an independent third-party site with no affiliation, sponsorship or authorization relationship with this project. This project does not mirror or redistribute its assets; verify each asset's license and follow the site's terms and the original creator's rights.
 
 > Requires Node.js ≥ 18.17. **No pnpm needed** — most DSH desktop users don't have it, so this tool wires the profile itself. ffmpeg is optional for colour sampling, image optimization and conversion of non-mp4/webm video; mp4/webm is not transcoded.
 
@@ -92,6 +98,10 @@ Three decisions worth calling out:
 
 **CSS is compiled in the browser.** The skin compiler is a pure function shipped in the client bundle, so switching skins and dragging sliders never wait on a round trip. The three live parameters go one step further and become CSS variables (`--dsk-alpha` / `--dsk-blur` / `--dsk-brightness`), so a slider only changes one variable — the stylesheet is never rewritten.
 
+## Privacy and troubleshooting
+
+Images, videos, colour sampling and optimization stay on the local machine; they are not uploaded to dsh-skin-kit or 哲风壁纸. See [Troubleshooting](docs/TROUBLESHOOTING.md) for install, profile, ffmpeg and video issues. Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
 ## Relationship with `@linxin666/dsh-skins`
 
 [`@linxin666/dsh-skins`](https://github.com/zhu1090093659/dsh-web-ui) already provides a skin bundle plus an in-GUI skin center (Apache-2.0). This project does **not** reimplement that. It fills the gaps: that skin center only enumerates skins inside the `@linxin666/` scope, the desktop profile ships without it, and there is no path from "my own photo" to "a themed DSH". The two can coexist, but enable only one skin at a time.
@@ -105,6 +115,8 @@ npm run build   # regenerate lib/client.js after editing src/
 
 `lib/client.js` is generated but **committed** — users install straight from the repository and never run a build. A test asserts it stays in sync with `src/`.
 
+See [CHANGELOG.md](CHANGELOG.md) for release history.
+
 ## License
 
-The code is MIT-licensed. The ten packaged wallpapers were supplied by the project owner, who explicitly confirmed they may be distributed as this project's defaults; see [`skins/assets/README.md`](skins/assets/README.md).
+The code is MIT-licensed. The ten packaged wallpapers are separate assets and are not automatically covered by MIT; see [`ASSET_LICENSE.md`](ASSET_LICENSE.md) and [`skins/assets/README.md`](skins/assets/README.md).

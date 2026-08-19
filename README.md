@@ -2,7 +2,11 @@
 
 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）换皮肤的工具箱。**装一次，之后全在界面里点。**
 
-[English](README.en.md) · [功能规划与架构](docs/规划.md) · [做自己的皮肤](docs/DIY指南.md)
+[English](README.en.md) · [功能规划与架构](docs/规划.md) · [做自己的皮肤](docs/DIY指南.md) · [故障排查](docs/TROUBLESHOOTING.md)
+
+[![Node.js >=18.17](https://img.shields.io/badge/node-%3E%3D18.17-339933)](https://nodejs.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+![DSH Desktop with dsh-skin-kit](docs/images/workshop-current.png)
 
 ## 它能做什么
 
@@ -17,7 +21,7 @@
 
 ```sh
 # 装进 DSH（默认桌面端 profile，其次 web）
-npx github:你的账号/dsh-skin-kit install
+npx github:OWNER/dsh-skin-kit install
 
 # 重启一次 DSH，然后打开 设置 →「皮肤工坊」
 ```
@@ -25,9 +29,9 @@ npx github:你的账号/dsh-skin-kit install
 不想开界面也行：
 
 ```sh
-npx github:你的账号/dsh-skin-kit list                 # 看有哪些皮肤
-npx github:你的账号/dsh-skin-kit use fuji-night        # 换皮肤
-npx github:你的账号/dsh-skin-kit set alpha=0.5 blur=12
+npx github:OWNER/dsh-skin-kit list                 # 看有哪些皮肤
+npx github:OWNER/dsh-skin-kit use fuji-night        # 换皮肤
+npx github:OWNER/dsh-skin-kit set alpha=0.5 blur=12
 ```
 
 把自己的素材变成皮肤：
@@ -36,6 +40,8 @@ npx github:你的账号/dsh-skin-kit set alpha=0.5 blur=12
 dsh-skin-kit diy ./我的壁纸.jpg --name "我的皮肤"
 dsh-skin-kit diy ./城市夜景.mp4 --name "夜行"      # 视频动态壁纸也行
 ```
+
+需要更多静态或动态壁纸，可浏览[哲风壁纸](https://haowallpaper.com/homeView)。它是独立第三方网站，与本项目不存在隶属、合作或授权代理关系。本项目不镜像或再分发该站素材；下载和使用前请确认具体素材许可，并遵守网站用户协议及原作者权利。
 
 > 需要 Node.js ≥ 18.17。**不需要** pnpm，也不需要任何构建工具——绝大多数 DSH 桌面端用户机器上没有 pnpm，所以这个工具自己完成 profile 接线。
 > ffmpeg 是可选的：装了可自动取色、优化图片并转换非 mp4/webm 视频；直传 mp4/webm 不转码。
@@ -95,6 +101,10 @@ dsh-skin-kit（一个包，三重身份）
 
 用户数据都在 `~/.dsh/skin-kit/` 下：`config.json`（当前皮肤和参数）、`skins/*.json`（自建皮肤）、`wallpapers/`（用户壁纸原文件）。十张默认壁纸随插件副本安装，不混进用户数据。
 
+## 隐私与故障排查
+
+所有图片、视频、取色和压缩都在本机完成，不会上传到 dsh-skin-kit 或哲风壁纸。遇到安装、profile、ffmpeg 或视频播放问题，请先看[故障排查](docs/TROUBLESHOOTING.md)。安全漏洞请按 [SECURITY.md](SECURITY.md) 私密报告，不要直接贴到公开 Issue。
+
 ## 和 `@linxin666/dsh-skins` 的关系
 
 DSH 生态里已经有 [`@linxin666/dsh-skins`](https://github.com/zhu1090093659/dsh-web-ui)（皮肤全家桶 + 皮肤中心 + `dsh-skin use`，Apache-2.0）。本项目**不重做皮肤中心**，两者可以共存，只补它没覆盖的地方：它的皮肤中心只枚举 `@linxin666/` 作用域内的皮肤，桌面端 profile 默认也没装皮肤中心，而且没有"拿自己的素材生成皮肤"这条路。
@@ -110,6 +120,8 @@ npm run build         # 重新生成 lib/client.js（改了 src/ 就要跑）
 
 `lib/client.js` 是构建产物但**要提交进仓库**——用户是直接从仓库装的，不会自己构建。有一条用例专门比对它和源码是否同步。
 
+版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 许可
 
-代码使用 MIT 许可。十张随包壁纸由项目所有者提供，并已明确确认可作为本项目默认壁纸分发；素材说明见 [`skins/assets/README.md`](skins/assets/README.md)。
+代码使用 MIT 许可。十张随包壁纸不自动继承 MIT，来源和允许范围见 [`ASSET_LICENSE.md`](ASSET_LICENSE.md) 与 [`skins/assets/README.md`](skins/assets/README.md)。
