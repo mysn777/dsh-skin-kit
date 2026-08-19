@@ -102,6 +102,16 @@ const DOT_PNG = Buffer.from(
   'base64',
 );
 
+/** 两张 8×8 纯色 PNG，画面确实不同，用来验证两套皮肤各带各的壁纸。 */
+const RED_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAFElEQVR4nGM8o6jEgA2wYBUdtBIA3sQBLa43+mMAAAAASUVORK5CYII=',
+  'base64',
+);
+const BLUE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAFElEQVR4nGNUdD7DgA2wYBUdtBIA9vUBTovZFkQAAAAASUVORK5CYII=',
+  'base64',
+);
+
 const upload = (query, body) =>
   fetch(`${base}${API_PREFIX}/wallpaper${query}`, {
     method: 'POST',
@@ -113,8 +123,8 @@ test('壁纸上传后落盘、被设为当前壁纸，并能原样取回', async
   const uploaded = await upload('?ext=png&name=dot.png', DOT_PNG);
   assert.equal(uploaded.ok, true);
   assert.equal(uploaded.wallpaper.type, 'image');
-  // 上传即生效，不需要客户端再发一次 config
-  assert.equal(uploaded.state.config.wallpaper.id, uploaded.wallpaper.id);
+  // 上传即生效，不需要客户端再发一次 config；壁纸挂在当前皮肤名下
+  assert.equal(uploaded.state.config.wallpapers[uploaded.state.config.skin].id, uploaded.wallpaper.id);
 
   const served = await fetch(`${base}${API_PREFIX}/wallpaper/${uploaded.wallpaper.id}`);
   assert.equal(served.status, 200);
@@ -146,6 +156,48 @@ test('recolor=1 会顺带生成一套新皮肤并启用（界面版的 diy）', 
   const created = result.state.skins.find((s) => s.id === result.skin);
   assert.equal(created.builtin, false);
   assert.equal(created.name, '我的壁纸', '显示名保留中文原名');
+});
+
+test('加两张素材 = 皮肤库里多两张卡，互相切换各自带回自己的壁纸', async (t) => {
+  const limits = await getJson(`${API_PREFIX}/limits`);
+  if (!limits.ffmpeg) {
+    t.skip('本机没有 ffmpeg，跳过');
+    return;
+  }
+  // 这条用例复刻的是真实反馈：用户连着加了六个视频，结果皮肤库里一张卡都没多，
+  // 而且它们互相覆盖，永远只有最后一张生效。根因是壁纸当时被设计成了全局唯一。
+  // 两张必须是**画面**不同的图：壁纸按内容哈希去重，两张长得一样的图会（正确地）
+  // 落到同一个文件上，那样测不出问题。
+  const red = await upload('?ext=png&name=first.png&recolor=1', RED_PNG);
+  const blue = await upload('?ext=png&name=second.png&recolor=1', BLUE_PNG);
+
+  assert.notEqual(red.skin, blue.skin, '两个素材要生成两套不同的皮肤');
+  const state = await getJson(`${API_PREFIX}/state`);
+  const first = state.skins.find((s) => s.id === red.skin);
+  const second = state.skins.find((s) => s.id === blue.skin);
+  assert.ok(first && second, '两套皮肤都要出现在皮肤库里');
+  assert.ok(first.wallpaper && second.wallpaper, '各自的壁纸要写在各自的配方里');
+  assert.notEqual(first.wallpaper.id, second.wallpaper.id, '两套皮肤不能共用一张壁纸');
+
+  // 切回第一套，它的壁纸要跟着回来
+  await postJson(`${API_PREFIX}/config`, { skin: red.skin });
+  const css = await getJson(`${API_PREFIX}/css`);
+  assert.equal(css.media.src, `${API_PREFIX}/wallpaper/${first.wallpaper.id}`);
+});
+
+test('prune 不会误删其他皮肤的壁纸', async (t) => {
+  const state = await getJson(`${API_PREFIX}/state`);
+  const withWallpaper = state.skins.filter((s) => s.wallpaper);
+  if (withWallpaper.length < 2) {
+    t.skip('需要至少两套带壁纸的皮肤');
+    return;
+  }
+  await postJson(`${API_PREFIX}/prune`, {});
+  // 当前只启用了一套皮肤，但另一套的壁纸也必须留着
+  for (const skin of withWallpaper) {
+    const res = await fetch(`${base}${API_PREFIX}/wallpaper/${skin.wallpaper.id}`);
+    assert.equal(res.status, 200, `${skin.id} 的壁纸被误删了`);
+  }
 });
 
 test('上传走的是压缩管线，report 里说明发生了什么', async () => {

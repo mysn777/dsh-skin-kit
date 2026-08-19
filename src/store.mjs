@@ -16,7 +16,14 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { PARAM_SPEC, isValidSkinId, normalizeParams, normalizeRecipe } from './skin.mjs';
+import {
+  PARAM_SPEC,
+  isValidSkinId,
+  normalizeParams,
+  normalizeRecipe,
+  normalizeWallpaperRef,
+  resolveWallpaper,
+} from './skin.mjs';
 
 /** 支持的壁纸类型：扩展名 → MIME。 */
 export const WALLPAPER_TYPES = {
@@ -36,15 +43,22 @@ const VIDEO_EXT = new Set(['mp4', 'webm']);
 /** 单个壁纸的体积上限，超过就拒收（原始文件走 HTTP 路由，不进 JS，所以可以放宽）。 */
 export const MAX_WALLPAPER_BYTES = 120 * 1024 * 1024;
 
-export const CONFIG_VERSION = 1;
+export const CONFIG_VERSION = 2;
 
-/** 出厂配置。 */
+/**
+ * 出厂配置。
+ *
+ * v2 起壁纸不再是全局单张：DIY 出来的皮肤把壁纸写在自己的配方里，
+ * `wallpapers` 只存"给某套皮肤临时换的壁纸"（主要是给内置皮肤用，
+ * 免得去改仓库里发出去的配方文件）。v1 的全局 wallpaper 会被迁移成
+ * 当前皮肤的覆盖项。
+ */
 export function defaultConfig() {
   return {
     version: CONFIG_VERSION,
     skin: null,
     params: normalizeParams({}),
-    wallpaper: null,
+    wallpapers: {},
     updatedAt: null,
   };
 }
@@ -86,47 +100,83 @@ function readJsonSafe(file, fallback) {
   }
 }
 
+/** 只保留扩展名认识的壁纸引用（MIME 表在 store 这一层）。 */
+function knownWallpaper(ref) {
+  const normalized = normalizeWallpaperRef(ref);
+  if (!normalized || !WALLPAPER_TYPES[normalized.ext]) return null;
+  return { ...normalized, type: VIDEO_EXT.has(normalized.ext) ? 'video' : 'image' };
+}
+
 /** 读配置；文件缺失或损坏时回落到出厂配置，绝不抛错（host 半不能因此起不来）。 */
 export function readConfig(home) {
   const stored = readJsonSafe(configPath(home), null);
-  const base = defaultConfig();
-  if (!stored || typeof stored !== 'object') return base;
+  if (!stored || typeof stored !== 'object') return defaultConfig();
+
+  const skin = isValidSkinId(stored.skin) ? stored.skin : null;
+  const wallpapers = {};
+  if (stored.wallpapers && typeof stored.wallpapers === 'object') {
+    for (const [id, ref] of Object.entries(stored.wallpapers)) {
+      if (!isValidSkinId(id)) continue;
+      wallpapers[id] = ref === null ? null : knownWallpaper(ref);
+    }
+  }
+  // v1 迁移：那时壁纸是全局一张，落到当前皮肤头上
+  const legacy = knownWallpaper(stored.wallpaper);
+  if (legacy && skin && !(skin in wallpapers)) wallpapers[skin] = legacy;
+
   return {
     version: CONFIG_VERSION,
-    skin: isValidSkinId(stored.skin) ? stored.skin : null,
+    skin,
     params: normalizeParams(stored.params ?? {}),
-    wallpaper: normalizeWallpaperRef(stored.wallpaper),
+    wallpapers,
     updatedAt: typeof stored.updatedAt === 'string' ? stored.updatedAt : null,
   };
 }
 
-function normalizeWallpaperRef(ref) {
-  if (!ref || typeof ref !== 'object') return null;
-  const id = typeof ref.id === 'string' ? ref.id : null;
-  const ext = typeof ref.ext === 'string' ? ref.ext.toLowerCase() : null;
-  if (!id || !/^[a-f0-9]{8,64}$/.test(id)) return null;
-  if (!ext || !WALLPAPER_TYPES[ext]) return null;
-  return {
-    id,
-    ext,
-    type: VIDEO_EXT.has(ext) ? 'video' : 'image',
-    name: typeof ref.name === 'string' ? ref.name.slice(0, 120) : '',
-  };
-}
-
-/** 合并写入配置，返回写入后的完整配置。 */
+/**
+ * 合并写入配置，返回写入后的完整配置。
+ *
+ * `wallpaper` 这个补丁键是便利写法：表示"给当前皮肤换/清壁纸"，
+ * 内部落到 `wallpapers[当前皮肤]` 上。
+ */
 export function writeConfig(home, patch) {
   const current = readConfig(home);
+  const skin = 'skin' in patch
+    ? patch.skin === null
+      ? null
+      : isValidSkinId(patch.skin)
+        ? patch.skin
+        : current.skin
+    : current.skin;
+
+  const wallpapers = { ...current.wallpapers };
+  if ('wallpapers' in patch && patch.wallpapers && typeof patch.wallpapers === 'object') {
+    for (const [id, ref] of Object.entries(patch.wallpapers)) {
+      if (!isValidSkinId(id)) continue;
+      wallpapers[id] = ref === null ? null : knownWallpaper(ref);
+    }
+  }
+  if ('wallpaper' in patch) {
+    const target = patch.forSkin ?? skin;
+    if (isValidSkinId(target)) wallpapers[target] = patch.wallpaper === null ? null : knownWallpaper(patch.wallpaper);
+  }
+
   const next = {
-    ...current,
-    ...('skin' in patch ? { skin: patch.skin === null ? null : isValidSkinId(patch.skin) ? patch.skin : current.skin } : {}),
-    ...('params' in patch ? { params: normalizeParams(patch.params ?? {}, current.params) } : {}),
-    ...('wallpaper' in patch ? { wallpaper: patch.wallpaper === null ? null : normalizeWallpaperRef(patch.wallpaper) } : {}),
     version: CONFIG_VERSION,
+    skin,
+    params: 'params' in patch ? normalizeParams(patch.params ?? {}, current.params) : current.params,
+    wallpapers,
     updatedAt: new Date().toISOString(),
   };
   writeJsonAtomic(configPath(home), next);
   return next;
+}
+
+/** 当前皮肤实际生效的壁纸。 */
+export function activeWallpaper(home) {
+  const config = readConfig(home);
+  if (!config.skin) return null;
+  return resolveWallpaper(getSkin(home, config.skin), config);
 }
 
 /** 读一个目录里的所有皮肤配方，坏文件跳过并计入 problems。 */
@@ -221,20 +271,21 @@ export function exportSkin(home, id) {
   const recipe = getSkin(home, id);
   if (!recipe) throw new Error(`没有找到皮肤 ${id}`);
   const config = readConfig(home);
+  const wallpaperRef = resolveWallpaper(recipe, config);
   const pack = {
     format: 'dshskin',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     recipe: { ...recipe, builtin: false },
     params: config.skin === id ? config.params : recipe.defaults,
     wallpaper: null,
   };
-  if (config.skin === id && config.wallpaper) {
-    const found = findWallpaper(home, config.wallpaper.id);
+  if (wallpaperRef) {
+    const found = findWallpaper(home, wallpaperRef.id);
     if (found) {
       pack.wallpaper = {
         ext: found.ext,
-        name: config.wallpaper.name,
+        name: wallpaperRef.name,
         base64: readFileSync(found.file).toString('base64'),
       };
     }
@@ -242,12 +293,11 @@ export function exportSkin(home, id) {
   return pack;
 }
 
-/** 导入 `.dshskin`：写入用户皮肤，壁纸落盘，返回 {recipe, wallpaper}。 */
+/** 导入 `.dshskin`：写入用户皮肤，壁纸落盘并挂到这套皮肤上。 */
 export function importSkin(home, pack, { rename } = {}) {
   if (!pack || pack.format !== 'dshskin') throw new Error('不是合法的 .dshskin 分享包');
   const raw = { ...pack.recipe };
   if (rename) raw.id = rename;
-  const recipe = saveUserSkin(home, raw);
   let wallpaper = null;
   if (pack.wallpaper && typeof pack.wallpaper.base64 === 'string') {
     wallpaper = saveWallpaper(
@@ -257,16 +307,28 @@ export function importSkin(home, pack, { rename } = {}) {
       pack.wallpaper.name ?? '',
     );
   }
+  raw.wallpaper = wallpaper;
+  const recipe = saveUserSkin(home, raw);
   return { recipe, wallpaper, params: normalizeParams(pack.params ?? {}, recipe.defaults) };
 }
 
-/** 删掉没有被任何配置引用的壁纸文件。 */
+/**
+ * 删掉没有被任何皮肤引用的壁纸文件。
+ *
+ * "任何皮肤"包括每套配方自带的壁纸和配置里的按皮肤覆盖——只看当前生效的那张
+ * 会把其他五套 DIY 皮肤的壁纸全删掉，那是把用户素材删了。
+ */
 export function pruneWallpapers(home) {
   const dir = wallpapersDir(home);
   if (!existsSync(dir)) return [];
   const keep = new Set();
   const config = readConfig(home);
-  if (config.wallpaper) keep.add(config.wallpaper.id);
+  for (const ref of Object.values(config.wallpapers)) {
+    if (ref && ref.id) keep.add(ref.id);
+  }
+  for (const recipe of listSkins(home).skins) {
+    if (recipe.wallpaper && recipe.wallpaper.id) keep.add(recipe.wallpaper.id);
+  }
   const removed = [];
   for (const entry of readdirSync(dir)) {
     const stem = entry.slice(0, entry.lastIndexOf('.'));
@@ -276,5 +338,7 @@ export function pruneWallpapers(home) {
   }
   return removed;
 }
+
+export { resolveWallpaper };
 
 export { PARAM_SPEC };

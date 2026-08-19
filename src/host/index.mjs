@@ -13,7 +13,7 @@
 import { createReadStream, statSync } from 'node:fs';
 
 import { buildFromBytes, hasFfmpeg } from '../diy.mjs';
-import { compileSkin, metaOf } from '../skin.mjs';
+import { compileSkin, metaOf, resolveWallpaper } from '../skin.mjs';
 import {
   MAX_WALLPAPER_BYTES,
   WALLPAPER_TYPES,
@@ -129,10 +129,9 @@ function buildCss(home) {
   if (!config.skin) return { ok: true, skin: null, css: null, media: null };
   const recipe = getSkin(home, config.skin);
   if (!recipe) return { ok: false, error: `配置里的皮肤 ${config.skin} 不存在` };
+  const ref = resolveWallpaper(recipe, config);
   const compiled = compileSkin(recipe, config.params, {
-    wallpaper: config.wallpaper
-      ? { type: config.wallpaper.type, src: `${API_PREFIX}/wallpaper/${config.wallpaper.id}` }
-      : undefined,
+    wallpaper: ref ? { type: ref.type, src: `${API_PREFIX}/wallpaper/${ref.id}` } : undefined,
   });
   return { ok: true, skin: compiled.id, css: compiled.css, media: compiled.media, params: compiled.params };
 }
@@ -202,13 +201,8 @@ export function makeRoutes(homeOverride) {
     // 导入 .dshskin
     post(`${API_PREFIX}/import`, (body) => {
       const result = importSkin(home(), body.pack ?? body, { rename: body.rename });
-      if (body.activate !== false) {
-        writeConfig(home(), {
-          skin: result.recipe.id,
-          params: result.params,
-          wallpaper: result.wallpaper ?? null,
-        });
-      }
+      // 壁纸已经跟着配方走了，这里只要切过去
+      if (body.activate !== false) writeConfig(home(), { skin: result.recipe.id, params: result.params });
       return { ok: true, id: result.recipe.id, state: buildState(home()) };
     }),
 
@@ -246,8 +240,10 @@ export function makeRoutes(homeOverride) {
             const built = buildFromBytes(bytes, ext, { filename: label });
             const saved = saveWallpaper(home(), built.bytes, built.ext, label);
             if (recolor) {
-              const recipe = saveUserSkin(home(), built.recipe);
-              writeConfig(home(), { skin: recipe.id, params: recipe.defaults, wallpaper: saved });
+              // 壁纸写进这套新皮肤的配方：这样它在皮肤库里是独立一张卡，
+              // 切走再切回来还是这张壁纸，不会被别的壁纸覆盖。
+              const recipe = saveUserSkin(home(), { ...built.recipe, wallpaper: saved });
+              writeConfig(home(), { skin: recipe.id, params: recipe.defaults });
             } else {
               writeConfig(home(), { wallpaper: saved });
             }

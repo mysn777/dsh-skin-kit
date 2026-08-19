@@ -155,7 +155,13 @@ function pokeLiveVar(name, value) {
   document.body.style.setProperty(map[name], String(value));
 }
 
-/** 把服务端配置编译成可挂载的对象。 */
+/** 当前皮肤该用哪张壁纸：配置里的按皮肤覆盖优先，其次配方自带的。 */
+function wallpaperOf(state, recipe) {
+  if (!recipe) return null;
+  var ref = resolveWallpaper(recipe, state.config);
+  return ref ? { type: ref.type, src: SKIN_KIT_API + '/wallpaper/' + ref.id } : undefined;
+}
+
 function compileFromState(state) {
   if (!state || !state.config || !state.config.skin) return null;
   var recipe = null;
@@ -163,11 +169,8 @@ function compileFromState(state) {
     if (state.skins[i].id === state.config.skin) recipe = state.skins[i];
   }
   if (!recipe) return null;
-  var wallpaper = state.config.wallpaper
-    ? { type: state.config.wallpaper.type, src: SKIN_KIT_API + '/wallpaper/' + state.config.wallpaper.id }
-    : undefined;
   try {
-    return compileSkin(recipe, state.config.params, { wallpaper: wallpaper });
+    return compileSkin(recipe, state.config.params, { wallpaper: wallpaperOf(state, recipe) });
   } catch (error) {
     console.error('[dsh-skin-kit] 皮肤编译失败', error);
     return null;
@@ -242,9 +245,13 @@ function createSkinStore() {
 
   function signatureOf(s) {
     if (!s || !s.config) return '';
-    var w = s.config.wallpaper ? s.config.wallpaper.id : '-';
+    var recipe = null;
+    for (var i = 0; i < s.skins.length; i += 1) {
+      if (s.skins[i].id === s.config.skin) recipe = s.skins[i];
+    }
+    var ref = recipe ? resolveWallpaper(recipe, s.config) : null;
     var p = s.config.params;
-    return [s.config.skin, w, p.alpha, p.blur, p.brightness, s.skins.length].join('|');
+    return [s.config.skin, ref ? ref.id : '-', p.alpha, p.blur, p.brightness, s.skins.length].join('|');
   }
 
   function adopt(next, remount) {
@@ -560,6 +567,8 @@ function buildPanel(react, jsx, jsxs) {
       if (state.skins[i].id === activeId) activeSkin = state.skins[i];
     }
 
+    var activeWallpaper = activeSkin ? resolveWallpaper(activeSkin, config) : null;
+
     var onParam = function (name, value) {
       store.setParam(name, value);
     };
@@ -665,9 +674,9 @@ function buildPanel(react, jsx, jsxs) {
           h('h3', { children: '壁纸' }),
           h('div', {
             className: 'dsk-note',
-            children: config.wallpaper
-              ? '当前壁纸：' + (config.wallpaper.name || config.wallpaper.id) + '（' + config.wallpaper.type + '）'
-              : '没有设置壁纸，用的是皮肤自带的程序化背景。',
+            children: activeWallpaper
+              ? '这套皮肤的壁纸：' + (activeWallpaper.name || activeWallpaper.id) + '（' + activeWallpaper.type + '）'
+              : '这套皮肤没有壁纸，用的是它自带的程序化背景。',
           }),
           hs('div', {
             className: 'dsk-btns',
@@ -693,7 +702,7 @@ function buildPanel(react, jsx, jsxs) {
                 },
                 children: '只换壁纸，保留现在的配色',
               }),
-              config.wallpaper
+              activeWallpaper
                 ? h('button', {
                     className: 'dsk-btn',
                     type: 'button',

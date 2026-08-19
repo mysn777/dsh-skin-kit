@@ -236,25 +236,52 @@ test('拖滑杆只改 CSS 变量，不重算样式表', () => {
 test('从服务端状态编译：皮肤 + 壁纸 → 可挂载对象', () => {
   const doc = makeDom();
   const exported = loadBundle(doc);
+  const recipe = {
+    id: 'demo',
+    name: 'Demo',
+    mode: 'dark',
+    palette: { base: '#101010', accent: '#ff0055', text: '#ffffff' },
+    backdrop: { kind: 'mesh' },
+    defaults: { alpha: 0.7, blur: 0, brightness: 1 },
+    // 壁纸写在配方里：皮肤自带的壁纸
+    wallpaper: { id: 'abc123def456', ext: 'mp4', type: 'video', name: 'x.mp4' },
+  };
   const compiled = exported.__test.compileFromState({
-    config: {
-      skin: 'demo',
-      params: { alpha: 0.6, blur: 4, brightness: 0.9 },
-      wallpaper: { id: 'abc123', type: 'video', name: 'x.mp4' },
-    },
-    skins: [
-      {
-        id: 'demo',
-        name: 'Demo',
-        mode: 'dark',
-        palette: { base: '#101010', accent: '#ff0055', text: '#ffffff' },
-        backdrop: { kind: 'mesh' },
-        defaults: { alpha: 0.7, blur: 0, brightness: 1 },
-      },
-    ],
+    config: { skin: 'demo', params: { alpha: 0.6, blur: 4, brightness: 0.9 }, wallpapers: {} },
+    skins: [recipe],
   });
   assert.equal(compiled.id, 'demo');
   assert.equal(compiled.media.type, 'video');
-  assert.equal(compiled.media.src, '/api/skin-kit/wallpaper/abc123');
+  assert.equal(compiled.media.src, '/api/skin-kit/wallpaper/abc123def456');
   assert.match(compiled.css, /--dsk-alpha: 0\.6;/);
+});
+
+test('配置里的按皮肤覆盖能盖过配方自带的壁纸', () => {
+  const doc = makeDom();
+  const exported = loadBundle(doc);
+  const recipe = {
+    id: 'demo',
+    name: 'Demo',
+    mode: 'dark',
+    palette: { base: '#101010', accent: '#ff0055', text: '#ffffff' },
+    backdrop: { kind: 'mesh' },
+    defaults: { alpha: 0.7, blur: 0, brightness: 1 },
+    wallpaper: { id: 'aaaaaaaaaaaa', ext: 'mp4', type: 'video', name: 'built-in.mp4' },
+  };
+  const withOverride = exported.__test.compileFromState({
+    config: {
+      skin: 'demo',
+      params: recipe.defaults,
+      wallpapers: { demo: { id: 'bbbbbbbbbbbb', ext: 'jpg', type: 'image', name: 'mine.jpg' } },
+    },
+    skins: [recipe],
+  });
+  assert.equal(withOverride.media.src, '/api/skin-kit/wallpaper/bbbbbbbbbbbb');
+
+  // 显式存 null = 这套皮肤不要壁纸，要盖住配方自带的那张
+  const cleared = exported.__test.compileFromState({
+    config: { skin: 'demo', params: recipe.defaults, wallpapers: { demo: null } },
+    skins: [recipe],
+  });
+  assert.equal(cleared.media, null);
 });

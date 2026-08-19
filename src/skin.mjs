@@ -35,6 +35,26 @@ export function isValidSkinId(id) {
   return typeof id === 'string' && ID_PATTERN.test(id);
 }
 
+/**
+ * 校验壁纸引用 `{id, ext, type, name}`。
+ *
+ * 壁纸引用挂在皮肤上（而不是全局），所以这个校验在浏览器端也要用，
+ * 放在这个纯函数模块里。id 是内容哈希，必须是十六进制——它会被拼进
+ * URL 和文件名，绝不能出现路径分隔符。
+ */
+export function normalizeWallpaperRef(ref) {
+  if (!ref || typeof ref !== 'object') return null;
+  const id = typeof ref.id === 'string' && /^[a-f0-9]{8,64}$/.test(ref.id) ? ref.id : null;
+  const ext = typeof ref.ext === 'string' && /^[a-z0-9]{2,5}$/.test(ref.ext.toLowerCase()) ? ref.ext.toLowerCase() : null;
+  if (!id || !ext) return null;
+  return {
+    id,
+    ext,
+    type: ref.type === 'video' ? 'video' : 'image',
+    name: typeof ref.name === 'string' ? ref.name.slice(0, 120) : '',
+  };
+}
+
 /** 校验配方，返回补齐默认值后的副本；不合法直接抛错。 */
 export function normalizeRecipe(recipe) {
   if (!recipe || typeof recipe !== 'object') throw new Error('皮肤配方必须是对象');
@@ -59,6 +79,9 @@ export function normalizeRecipe(recipe) {
       text: isHex(palette.text) ? palette.text : mode === 'dark' ? '#eaf0ff' : '#1a1a20',
     },
     backdrop: recipe.backdrop || { kind: 'mesh' },
+    // 壁纸属于皮肤本身：六张图做成六套皮肤时，切换皮肤要各自带回自己的壁纸，
+    // 而不是共用一张全局壁纸互相覆盖。
+    wallpaper: normalizeWallpaperRef(recipe.wallpaper),
     defaults: {
       alpha: clampParam('alpha', recipe.defaults?.alpha),
       blur: clampParam('blur', recipe.defaults?.blur),
@@ -169,6 +192,25 @@ export function compileSkin(rawRecipe, params, options = {}) {
     params: live,
     meta: metaOf(recipe),
   };
+}
+
+/**
+ * 解析某套皮肤实际该用的壁纸。
+ *
+ * 优先级：配置里的按皮肤覆盖 > 皮肤配方自带的壁纸 > 没有（用程序化背景）。
+ * 覆盖表的存在是为了给内置皮肤换壁纸时不去改仓库里发出去的配方文件。
+ *
+ * @param {object|null} recipe 皮肤配方
+ * @param {object} config 全局配置（含 wallpapers 覆盖表）
+ */
+export function resolveWallpaper(recipe, config) {
+  if (!recipe) return null;
+  const overrides = config && config.wallpapers ? config.wallpapers : {};
+  if (Object.prototype.hasOwnProperty.call(overrides, recipe.id)) {
+    // 显式存了 null 表示"这套皮肤不要壁纸"，要盖住配方自带的
+    return normalizeWallpaperRef(overrides[recipe.id]);
+  }
+  return normalizeWallpaperRef(recipe.wallpaper);
 }
 
 /** 皮肤画廊卡片要用的元信息。 */

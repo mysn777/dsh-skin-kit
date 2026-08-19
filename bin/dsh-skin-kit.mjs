@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { buildFromMedia, hasFfmpeg } from '../src/diy.mjs';
-import { PARAM_SPEC, clampParam, normalizeParams } from '../src/skin.mjs';
+import { PARAM_SPEC, clampParam, normalizeParams, resolveWallpaper } from '../src/skin.mjs';
 import {
   PLUGIN_NAME,
   defaultProfile,
@@ -209,7 +209,10 @@ function cmdList(home, flags) {
       config.params.brightness * 100,
     )}%`,
   );
-  if (config.wallpaper) say(`${bold('壁纸')}：${config.wallpaper.name || config.wallpaper.id}（${config.wallpaper.type}）`);
+  const withWallpaper = skins.filter((skin) => resolveWallpaper(skin, config));
+  if (withWallpaper.length > 0) {
+    say(`${bold('带壁纸')}：${withWallpaper.map((skin) => skin.id).join(' / ')}`);
+  }
   for (const problem of problems) warn(`${problem.file}：${problem.error}`);
   const profiles = listProfiles(home);
   const wired = profiles.filter((profile) => resolvable(home, profile, PLUGIN_NAME));
@@ -285,12 +288,12 @@ function cmdDiy(home, flags, args) {
     brightness: flags.brightness === undefined ? undefined : Number(flags.brightness),
   });
 
-  const recipe = saveUserSkin(home, built.recipe);
   const wallpaper = saveWallpaper(home, built.bytes, built.ext, built.report.source.split(/[\\/]/).pop());
+  // 壁纸挂在这套皮肤自己身上：再 diy 一个别的素材不会把这张顶掉，
+  // 皮肤库里两张卡各自带各自的壁纸，切来切去都对。
+  const recipe = saveUserSkin(home, { ...built.recipe, wallpaper });
   const activate = flags['no-activate'] !== true;
-  const config = activate
-    ? writeConfig(home, { skin: recipe.id, params: recipe.defaults, wallpaper })
-    : readConfig(home);
+  const config = activate ? writeConfig(home, { skin: recipe.id, params: recipe.defaults }) : readConfig(home);
 
   const mb = (n) => `${(n / 1024 / 1024).toFixed(2)}MB`;
   ok(`已生成皮肤 ${bold(recipe.name)}（${recipe.id}）`);
