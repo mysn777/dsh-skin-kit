@@ -6,7 +6,7 @@ A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 
 [![Node.js >=18.17](https://img.shields.io/badge/node-%3E%3D18.17-339933)](https://nodejs.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![Glacier River default wallpaper](docs/images/social-preview.jpg)
+![DSH Desktop using the Glacier River default wallpaper](docs/images/social-preview.jpg)
 
 ## What it does
 
