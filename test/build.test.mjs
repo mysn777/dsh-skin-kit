@@ -40,5 +40,6 @@ test('客户端自带皮肤编译器（换皮肤不必等服务端往返）', ()
   assert.match(source, /function compileSkin\(/);
   assert.match(source, /function buildTokens\(/);
   assert.match(source, /function renderBackdrop\(/);
-  assert.match(source, /\.dsk-panel\{[^}]*background:var\(--dsk-settings-bg/);
+  assert.match(source, /\.dsh-skin-kit-settings-shell\{[^}]*--dsk-alpha:\.7;[^}]*background:var\(--dsk-settings-bg/);
+  assert.doesNotMatch(source, /\.dsk-panel\{[^}]*background:/, '不能只给皮肤工坊内容叠第二层背景');
 });

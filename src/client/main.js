@@ -449,7 +449,8 @@ function createSkinStore() {
 // ---------------------------------------------------------------------------
 
 var PANEL_CSS = [
-  '.dsk-panel{display:flex;flex-direction:column;gap:20px;padding:16px 16px 40px;max-width:760px;background:var(--dsk-settings-bg,var(--dsw-alias-bg-base));border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.18)}',
+  '.dsh-skin-kit-settings-shell{--dsk-alpha:.7;background:var(--dsk-settings-bg,var(--dsw-alias-bg-base))!important}',
+  '.dsk-panel{display:flex;flex-direction:column;gap:20px;padding:16px 16px 40px;max-width:760px}',
   '.dsk-h{display:flex;flex-direction:column;gap:4px}',
   '.dsk-h h2{margin:0;font-size:18px;font-weight:600;color:var(--dsw-alias-label-primary)}',
   '.dsk-h p{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
@@ -486,6 +487,19 @@ function ensurePanelCss(doc) {
   tag.setAttribute('data-dsh-skin-kit', 'panel');
   tag.textContent = PANEL_CSS;
   doc.head.appendChild(tag);
+}
+
+/**
+ * 只标记包含皮肤工坊的设置对话框根节点。把固定透明度放在这里，左侧导航、
+ * 顶部和右侧内容会一起固定为 70%，设置之外的主界面仍继承用户滑杆值。
+ */
+function bindSettingsShell(panel) {
+  var dialog = panel && typeof panel.closest === 'function' ? panel.closest('[role="dialog"]') : null;
+  if (!dialog || !dialog.classList) return function () {};
+  dialog.classList.add('dsh-skin-kit-settings-shell');
+  return function () {
+    dialog.classList.remove('dsh-skin-kit-settings-shell');
+  };
 }
 
 function buildPanel(react, jsx, jsxs) {
@@ -558,11 +572,13 @@ function buildPanel(react, jsx, jsxs) {
     var state = react.useSyncExternalStore(store.subscribe, store.getState);
     var wallpaperInput = react.useRef(null);
     var packInput = react.useRef(null);
+    var panelRef = react.useRef(null);
     // 两个按钮共用一个 file input，用它记住点的是哪个
     var recolorRef = react.useRef(true);
 
     react.useEffect(function () {
       ensurePanelCss(document);
+      var releaseSettingsShell = bindSettingsShell(panelRef.current);
       store.refresh(false);
       // 面板开着时轮询，让命令行改的配置也能在界面上反映出来
       var timer = setInterval(function () {
@@ -570,11 +586,16 @@ function buildPanel(react, jsx, jsxs) {
       }, 6000);
       return function () {
         clearInterval(timer);
+        releaseSettingsShell();
       };
     }, []);
 
     if (state.status === 'loading') {
-      return h('div', { className: 'dsk-panel', children: h('div', { className: 'dsk-note', children: '正在读取皮肤配置…' }) });
+      return h('div', {
+        ref: panelRef,
+        className: 'dsk-panel',
+        children: h('div', { className: 'dsk-note', children: '正在读取皮肤配置…' }),
+      });
     }
 
     var config = state.config || { skin: null, params: { alpha: 0.72, blur: 0, brightness: 1 }, wallpaper: null };
@@ -839,7 +860,7 @@ function buildPanel(react, jsx, jsxs) {
       }),
     );
 
-    return h('div', { className: 'dsk-panel', children: children });
+    return h('div', { ref: panelRef, className: 'dsk-panel', children: children });
   };
 }
 

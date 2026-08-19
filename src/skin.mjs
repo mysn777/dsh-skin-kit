@@ -29,7 +29,7 @@ export const PARAM_SPEC = {
     step: 0.01,
     default: 0.72,
     label: '主界面面板不透明度',
-    hint: '越小壁纸越清楚；皮肤工坊固定保持清晰',
+    hint: '越小壁纸越清楚；设置界面固定为 70%',
   },
   blur: { min: 0, max: 40, step: 1, default: 0, label: '壁纸模糊', hint: '玻璃拟态的关键，单位 px' },
   brightness: { min: 0.2, max: 1.6, step: 0.01, default: 1, label: '壁纸亮度', hint: '压暗壁纸可让文字更清楚' },
@@ -184,8 +184,8 @@ export function compileSkin(rawRecipe, params, options = {}) {
     `  ${LIVE_VARS.alpha}: ${live.alpha};`,
     `  ${LIVE_VARS.blur}: ${live.blur};`,
     `  ${LIVE_VARS.brightness}: ${live.brightness};`,
-    // 调低主界面透明度是为了看清壁纸，但设置面板必须始终能读，否则连滑杆都调不回来。
-    `  --dsk-settings-bg: ${rgba(recipe.palette.base, 0.9)};`,
+    // 主界面仍可自由调透明度；只有点击“设置”打开的整个对话框固定为 70%。
+    `  --dsk-settings-bg: ${rgba(recipe.palette.base, 0.7)};`,
     `  color-scheme: ${recipe.mode};`,
     `  color: ${recipe.palette.text};`,
     `  background-color: transparent !important;`,

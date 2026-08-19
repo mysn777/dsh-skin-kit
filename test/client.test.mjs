@@ -154,6 +154,22 @@ test('bundle 注册到 ModuleLoader，并导出 apply / inject', () => {
   const exported = loadBundle(doc);
   assert.equal(typeof exported.apply, 'function');
   assert.deepEqual(exported.inject, ['slots']);
+  const classOps = [];
+  const dialog = {
+    classList: {
+      add: (name) => classOps.push(['add', name]),
+      remove: (name) => classOps.push(['remove', name]),
+    },
+  };
+  const cleanup = exported.__test.bindSettingsShell({
+    closest(selector) {
+      assert.equal(selector, '[role="dialog"]');
+      return dialog;
+    },
+  });
+  assert.deepEqual(classOps, [['add', 'dsh-skin-kit-settings-shell']]);
+  cleanup();
+  assert.deepEqual(classOps.at(-1), ['remove', 'dsh-skin-kit-settings-shell']);
 });
 
 test('挂载皮肤：样式表、背景层、遮罩层、body 标记一个都不少', () => {
