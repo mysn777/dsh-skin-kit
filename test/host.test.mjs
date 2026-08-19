@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,9 +10,28 @@ import { API_PREFIX, makeRoutes } from '../src/host/index.mjs';
 import { readConfig } from '../src/store.mjs';
 
 /**
- * 用一台真的 http 服务器跑路由，dispatch 语义照抄 DSH 的 webServer：
- * 先精确匹配，再前缀匹配。这样不用起 DSH 就能验证 host 半。
+ * 用一台真的 http 服务器跑路由，不用起 DSH 就能验证 host 半。
+ *
+ * dispatch 必须**逐字照抄** DSH webServer 的 match()：先查 exact 表，再在
+ * prefix 表里取最长匹配，且前缀判定是 `pathname === prefix ||
+ * pathname.startsWith(prefix + '/')`。
+ *
+ * 这段注释是有来历的：早先这里图省事写成 `path.startsWith(r.path)`，比真实规则
+ * 宽松，结果一条注册成 `/wallpaper/`（带尾斜杠）的前缀路由在测试里一路绿灯，
+ * 到了真 DSH 上直接 404。假分发器比真的宽松，等于没测。
  */
+function matchRoute(routes, pathname) {
+  const exact = routes.find((r) => r.kind === 'exact' && r.path === pathname);
+  if (exact) return exact;
+  let best;
+  for (const route of routes) {
+    if (route.kind !== 'prefix') continue;
+    if (pathname !== route.path && !pathname.startsWith(`${route.path}/`)) continue;
+    if (best === undefined || route.path.length > best.path.length) best = route;
+  }
+  return best;
+}
+
 let home;
 let server;
 let base;
@@ -19,11 +39,9 @@ let base;
 before(async () => {
   home = mkdtempSync(join(tmpdir(), 'dsh-skin-kit-host-'));
   const routes = makeRoutes(home);
-  const exact = new Map(routes.filter((r) => r.kind === 'exact').map((r) => [r.path, r]));
-  const prefixes = routes.filter((r) => r.kind === 'prefix');
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname;
-    const hit = exact.get(path) ?? prefixes.find((r) => path.startsWith(r.path));
+    const hit = matchRoute(routes, path);
     if (!hit) {
       res.writeHead(404).end('no route');
       return;
@@ -78,31 +96,62 @@ test('GET /css 渲染出当前皮肤的样式表', async () => {
   assert.match(out.css, /body\[data-dsh-skin-kit\]/);
 });
 
-test('壁纸上传后能被伺服回来，内容一模一样', async () => {
-  // 一个最小的合法 PNG（1×1 透明像素）
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-    'base64',
-  );
-  const uploaded = await fetch(`${base}${API_PREFIX}/wallpaper?ext=png&name=dot.png`, {
+/** 一个最小的合法 PNG（1×1 透明像素）。 */
+const DOT_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const upload = (query, body) =>
+  fetch(`${base}${API_PREFIX}/wallpaper${query}`, {
     method: 'POST',
     headers: { 'content-type': 'application/octet-stream' },
-    body: png,
+    body,
   }).then((r) => r.json());
+
+test('壁纸上传后落盘、被设为当前壁纸，并能原样取回', async () => {
+  const uploaded = await upload('?ext=png&name=dot.png', DOT_PNG);
   assert.equal(uploaded.ok, true);
   assert.equal(uploaded.wallpaper.type, 'image');
+  // 上传即生效，不需要客户端再发一次 config
+  assert.equal(uploaded.state.config.wallpaper.id, uploaded.wallpaper.id);
 
   const served = await fetch(`${base}${API_PREFIX}/wallpaper/${uploaded.wallpaper.id}`);
   assert.equal(served.status, 200);
-  assert.equal(served.headers.get('content-type'), 'image/png');
+  assert.match(served.headers.get('content-type'), /^image\//);
   const bytes = Buffer.from(await served.arrayBuffer());
-  assert.deepEqual(bytes, png, '取回的字节必须和上传的一致');
+  assert.ok(bytes.length > 0);
+  // id 是落盘内容的哈希前 16 位，取回的字节必须对得上
+  assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0, 16), uploaded.wallpaper.id);
 
-  // 设为当前壁纸后，编译出来的 CSS 应当带媒体元素
-  await postJson(`${API_PREFIX}/config`, { wallpaper: uploaded.wallpaper });
   const css = await getJson(`${API_PREFIX}/css`);
   assert.equal(css.media.type, 'image');
   assert.equal(css.media.src, `${API_PREFIX}/wallpaper/${uploaded.wallpaper.id}`);
+});
+
+test('recolor=1 会顺带生成一套新皮肤并启用（界面版的 diy）', async (t) => {
+  const limits = await getJson(`${API_PREFIX}/limits`);
+  if (!limits.ffmpeg) {
+    t.skip('本机没有 ffmpeg，跳过取色生成');
+    return;
+  }
+  const before = (await getJson(`${API_PREFIX}/state`)).skins.length;
+  const result = await upload('?ext=png&name=%E6%88%91%E7%9A%84%E5%A3%81%E7%BA%B8.png&recolor=1', DOT_PNG);
+  assert.equal(result.ok, true);
+  assert.ok(result.skin, '应当返回新皮肤的 id');
+  // 中文文件名榨不出 ASCII，id 必须回落到哈希而不是空串
+  assert.match(result.skin, /^[a-z0-9][a-z0-9-]*$/);
+  assert.equal(result.state.config.skin, result.skin, '新皮肤应当被启用');
+  assert.equal(result.state.skins.length, before + 1);
+  const created = result.state.skins.find((s) => s.id === result.skin);
+  assert.equal(created.builtin, false);
+  assert.equal(created.name, '我的壁纸', '显示名保留中文原名');
+});
+
+test('上传走的是压缩管线，report 里说明发生了什么', async () => {
+  const result = await upload('?ext=png&name=dot2.png', DOT_PNG);
+  assert.ok(result.report, '必须回报处理结果，界面要据此提示用户');
+  assert.equal(typeof result.report.ffmpeg, 'boolean');
 });
 
 test('不认识的壁纸格式会被拒收', async () => {
@@ -118,17 +167,39 @@ test('壁纸 id 里塞路径穿越拿不到东西', async () => {
   assert.equal(res.status, 404);
 });
 
+test('前缀路由按 DSH 的规则注册：不能带尾斜杠', () => {
+  const routes = makeRoutes(home);
+  for (const route of routes) {
+    if (route.kind !== 'prefix') continue;
+    assert.ok(
+      !route.path.endsWith('/'),
+      `前缀路由 ${route.path} 带了尾斜杠；DSH 匹配的是 prefix + '/'，带尾斜杠会永远 404`,
+    );
+  }
+  // exact 和 prefix 同名是合法的：DSH 用两张表，exact 先查
+  const wallpaper = routes.filter((r) => r.path === `${API_PREFIX}/wallpaper`);
+  assert.deepEqual(
+    wallpaper.map((r) => r.kind).sort(),
+    ['exact', 'prefix'],
+    '上传用 exact、取文件用 prefix，两条都要在',
+  );
+});
+
 test('跨站请求被挡掉', async () => {
+  const before = readConfig(home).skin;
   const res = await fetch(`${base}${API_PREFIX}/config`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' },
     body: JSON.stringify({ skin: 'deep-space' }),
   });
   assert.equal(res.status, 403);
-  assert.equal(readConfig(home).skin, 'neon-grid', '配置不应被跨站请求改动');
+  assert.equal(readConfig(home).skin, before, '配置不应被跨站请求改动');
 });
 
 test('导出再导入，皮肤和壁纸都还在', async () => {
+  await postJson(`${API_PREFIX}/config`, { skin: 'neon-grid' });
+  const before = (await getJson(`${API_PREFIX}/state`)).skins.length;
+
   const exported = await postJson(`${API_PREFIX}/export`, { id: 'neon-grid' });
   assert.equal(exported.pack.format, 'dshskin');
   assert.ok(exported.pack.wallpaper, '当前壁纸应当一起打包');
@@ -136,17 +207,19 @@ test('导出再导入，皮肤和壁纸都还在', async () => {
   const imported = await postJson(`${API_PREFIX}/import`, { pack: exported.pack, rename: 'neon-grid-copy' });
   assert.equal(imported.id, 'neon-grid-copy');
   const state = await getJson(`${API_PREFIX}/state`);
-  assert.equal(state.skins.length, 7);
+  assert.equal(state.skins.length, before + 1);
   assert.equal(state.config.skin, 'neon-grid-copy');
 });
 
 test('自建皮肤删得掉，内置皮肤删不掉', async () => {
+  const before = (await getJson(`${API_PREFIX}/state`)).skins.length;
   const removed = await postJson(`${API_PREFIX}/skins/delete`, { id: 'neon-grid-copy' });
   assert.equal(removed.ok, true);
   const builtin = await postJson(`${API_PREFIX}/skins/delete`, { id: 'neon-grid' });
   assert.equal(builtin.ok, false);
   const state = await getJson(`${API_PREFIX}/state`);
-  assert.equal(state.skins.length, 6);
+  assert.equal(state.skins.length, before - 1);
+  assert.ok(state.skins.some((s) => s.id === 'neon-grid'), '内置皮肤必须还在');
 });
 
 test('坏方法直接 405，不会误改状态', async () => {

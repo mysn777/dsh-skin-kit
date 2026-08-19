@@ -10,7 +10,8 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 
@@ -135,15 +136,24 @@ export function derivePalette({ average, vibrant }, forcedMode) {
   return { mode, base, accent, text };
 }
 
-/** 文件名 → 合法皮肤 id。 */
-export function slugify(input, fallback = 'my-skin') {
+/**
+ * 文件名 → 合法皮肤 id。
+ *
+ * 皮肤 id 只能是小写 ASCII（它会进 URL 和文件名），但中文用户的壁纸文件名里
+ * 常常一个 ASCII 字母都没有——`【哲风壁纸】云朵-傍晚-剪影.mp4` 榨不出任何字符。
+ * 这时候拿原名的哈希兜底，保证每个文件拿到的 id 都不一样，不会互相覆盖。
+ */
+export function slugify(input) {
   const stem = basename(String(input), extname(String(input)));
   const slug = stem
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 32);
-  return slug.length >= 1 ? slug : fallback;
+    .slice(0, 32)
+    .replace(/^-+|-+$/g, '');
+  if (slug.length >= 2) return slug;
+  const digest = createHash('sha256').update(stem).digest('hex').slice(0, 6);
+  return slug.length === 1 ? `${slug}-${digest}` : `skin-${digest}`;
 }
 
 /**
@@ -216,6 +226,39 @@ export function buildFromMedia(file, options = {}) {
   };
 
   return { recipe, bytes, ext: payloadExt, type, report };
+}
+
+/**
+ * 和 buildFromMedia 同一条管线，但输入是字节而不是路径。
+ *
+ * GUI 上传走的是这一条：浏览器把文件 POST 上来，host 落到临时文件再跑同样的
+ * 压缩和采样。不这么做的话 GUI 会把用户那个 106MB 的 4K 原片直接存成壁纸，
+ * 播起来卡得没法用——命令行有压缩、界面没有，是不能接受的差异。
+ *
+ * @param {Buffer} bytes 上传的原始字节
+ * @param {string} ext 扩展名（不带点）
+ * @param {object} options 同 buildFromMedia，另加 filename 用于取名
+ */
+export function buildFromBytes(bytes, ext, options = {}) {
+  const clean = String(ext).toLowerCase().replace(/^\./, '');
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-skin-kit-in-'));
+  const temp = join(dir, `source.${clean}`);
+  const label = String(options.filename ?? '');
+  const stem = label ? basename(label, extname(label)) : '';
+  try {
+    writeFileSync(temp, bytes);
+    const built = buildFromMedia(temp, {
+      ...options,
+      id: options.id ?? slugify(label || `source.${clean}`),
+      name: options.name ?? (stem === '' ? undefined : stem.slice(0, 40)),
+    });
+    // 报告里带上临时路径没有意义，换回用户看得懂的原始文件名
+    built.report.source = options.filename ?? `source.${clean}`;
+    built.recipe.description = `由 ${built.report.source} 生成：壁纸取自素材本身，面板配色从画面里采样得到。`;
+    return built;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 export { mix };

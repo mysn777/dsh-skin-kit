@@ -199,8 +199,11 @@ function apiPost(path, body) {
   });
 }
 
-function apiUpload(bytes, ext, label) {
-  var query = '?ext=' + encodeURIComponent(ext) + '&name=' + encodeURIComponent(label || '');
+function apiUpload(bytes, ext, label, recolor) {
+  var query =
+    '?ext=' + encodeURIComponent(ext) +
+    '&name=' + encodeURIComponent(label || '') +
+    (recolor ? '&recolor=1' : '');
   return fetch(SKIN_KIT_API + '/wallpaper' + query, {
     method: 'POST',
     credentials: 'same-origin',
@@ -209,7 +212,7 @@ function apiUpload(bytes, ext, label) {
   }).then(function (res) {
     return res.json().then(function (value) {
       if (!res.ok || value.ok === false) throw new Error(value.error || 'HTTP ' + res.status);
-      return value.wallpaper;
+      return value;
     });
   });
 }
@@ -218,8 +221,13 @@ function apiUpload(bytes, ext, label) {
 // 三、状态仓库（给 React 面板订阅）
 // ---------------------------------------------------------------------------
 
+/** 字节数 → 人看得懂的 MB。 */
+function mb(n) {
+  return (n / 1024 / 1024).toFixed(2) + 'MB';
+}
+
 function createSkinStore() {
-  var state = { status: 'loading', config: null, skins: [], problems: [], error: null, busy: false };
+  var state = { status: 'loading', config: null, skins: [], problems: [], error: null, busy: false, notice: null };
   var listeners = [];
   var paramTimer = null;
 
@@ -318,24 +326,33 @@ function createSkinStore() {
       });
     },
 
-    setWallpaperFile: function (file) {
+    /**
+     * 选一个本地文件当壁纸。recolor=true 时顺便按画面重新配一套颜色，
+     * 生成一套新皮肤——这是命令行 `diy` 在界面里的等价物。
+     * 压缩和采样都在 host 那边跑（浏览器里没有 ffmpeg）。
+     */
+    setWallpaperFile: function (file, recolor) {
       var ext = String(file.name || '').split('.').pop().toLowerCase();
-      set({ busy: true, error: null });
+      set({ busy: true, error: null, notice: (recolor ? '正在生成皮肤' : '正在处理壁纸') + '：压缩和取色可能要几十秒…' });
       return file
         .arrayBuffer()
         .then(function (buffer) {
-          return apiUpload(buffer, ext, file.name);
-        })
-        .then(function (wallpaper) {
-          return apiPost('/config', { wallpaper: wallpaper });
+          return apiUpload(buffer, ext, file.name, recolor);
         })
         .then(
-          function (next) {
-            set({ busy: false });
-            adopt(next, true);
+          function (result) {
+            var report = result.report || {};
+            var notice = null;
+            if (report.optimized && report.originalBytes) {
+              notice = '已压缩：' + mb(report.originalBytes) + ' → ' + mb(report.optimizedBytes);
+            } else if (report.ffmpeg === false) {
+              notice = '没装 ffmpeg，用了原文件（大文件可能会卡）。装上 ffmpeg 可自动压缩和取色。';
+            }
+            set({ busy: false, notice: notice });
+            adopt(result.state, true);
           },
           function (error) {
-            set({ busy: false, error: String(error.message || error) });
+            set({ busy: false, notice: null, error: String(error.message || error) });
           },
         );
     },
@@ -435,6 +452,7 @@ var PANEL_CSS = [
   '.dsk-btn:disabled{opacity:.5;cursor:default}',
   '.dsk-note{font-size:11px;line-height:17px;color:var(--dsw-alias-label-dimmed)}',
   '.dsk-err{font-size:12px;padding:8px 10px;border-radius:6px;background:var(--dsw-alias-state-error-secondary);color:#fff}',
+  '.dsk-notice{font-size:12px;padding:8px 10px;border-radius:6px;background:var(--dsw-alias-interactive-bg-hover-accent);color:var(--dsw-alias-label-primary)}',
   '.dsk-file{display:none}',
 ].join('');
 
@@ -516,6 +534,8 @@ function buildPanel(react, jsx, jsxs) {
     var state = react.useSyncExternalStore(store.subscribe, store.getState);
     var wallpaperInput = react.useRef(null);
     var packInput = react.useRef(null);
+    // 两个按钮共用一个 file input，用它记住点的是哪个
+    var recolorRef = react.useRef(true);
 
     react.useEffect(function () {
       ensurePanelCss(document);
@@ -559,6 +579,9 @@ function buildPanel(react, jsx, jsxs) {
 
     if (state.error) {
       children.push(h('div', { className: 'dsk-err', children: '出错了：' + state.error }));
+    }
+    if (state.notice) {
+      children.push(h('div', { className: 'dsk-notice', children: state.notice }));
     }
 
     children.push(
@@ -652,11 +675,23 @@ function buildPanel(react, jsx, jsxs) {
               h('button', {
                 className: 'dsk-btn',
                 type: 'button',
+                'data-primary': true,
                 disabled: state.busy,
                 onClick: function () {
+                  recolorRef.current = true;
                   if (wallpaperInput.current) wallpaperInput.current.click();
                 },
-                children: '选择图片或视频',
+                children: '选图片/视频，生成整套皮肤',
+              }),
+              h('button', {
+                className: 'dsk-btn',
+                type: 'button',
+                disabled: state.busy,
+                onClick: function () {
+                  recolorRef.current = false;
+                  if (wallpaperInput.current) wallpaperInput.current.click();
+                },
+                children: '只换壁纸，保留现在的配色',
               }),
               config.wallpaper
                 ? h('button', {
@@ -677,14 +712,16 @@ function buildPanel(react, jsx, jsxs) {
                 onChange: function (event) {
                   var file = event.target.files && event.target.files[0];
                   event.target.value = '';
-                  if (file) store.setWallpaperFile(file);
+                  if (file) store.setWallpaperFile(file, recolorRef.current);
                 },
               }),
             ],
           }),
           h('div', {
             className: 'dsk-note',
-            children: '壁纸存在本机 ~/.dsh/skin-kit/wallpapers，不会打进插件代码，所以大文件也不会拖慢启动。',
+            children:
+              '「生成整套皮肤」会从画面里采样主色，连按钮、气泡、侧栏一起换掉；大图和 4K 视频会自动压到合适体积（需要 ffmpeg）。' +
+              '壁纸原文件存在本机 ~/.dsh/skin-kit/wallpapers，不会打进插件代码。',
           }),
         ],
       }),

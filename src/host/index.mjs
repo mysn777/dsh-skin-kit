@@ -12,6 +12,7 @@
 
 import { createReadStream, statSync } from 'node:fs';
 
+import { buildFromBytes, hasFfmpeg } from '../diy.mjs';
 import { compileSkin, metaOf } from '../skin.mjs';
 import {
   MAX_WALLPAPER_BYTES,
@@ -214,7 +215,10 @@ export function makeRoutes(homeOverride) {
     // 清理没人引用的壁纸
     post(`${API_PREFIX}/prune`, () => ({ ok: true, removed: pruneWallpapers(home()) })),
 
-    // 上传壁纸：原始字节直传，?ext=mp4&name=xxx
+    // 上传壁纸：原始字节直传，?ext=mp4&name=xxx&recolor=1&skin=<id>
+    //
+    // 走的是和命令行 `diy` 完全相同的管线：ffmpeg 压缩 + 采样取色。GUI 不能只把
+    // 原文件存下来——用户手里的 4K 原片动辄上百 MB，直接当壁纸播会卡死。
     {
       kind: 'exact',
       path: `${API_PREFIX}/wallpaper`,
@@ -224,19 +228,50 @@ export function makeRoutes(homeOverride) {
         const url = new URL(req.url, 'http://127.0.0.1');
         const ext = (url.searchParams.get('ext') ?? '').toLowerCase();
         const label = url.searchParams.get('name') ?? '';
+        const recolor = url.searchParams.get('recolor') === '1';
         readBody(req)
           .then((bytes) => {
-            const saved = saveWallpaper(home(), bytes, ext, label);
-            json(res, 200, { ok: true, wallpaper: saved });
+            if (!hasFfmpeg()) {
+              // 没有 ffmpeg 就退化成原样存盘，并把这个事实回报给界面
+              const saved = saveWallpaper(home(), bytes, ext, label);
+              writeConfig(home(), { wallpaper: saved });
+              json(res, 200, {
+                ok: true,
+                wallpaper: saved,
+                report: { ffmpeg: false, optimized: false },
+                state: buildState(home()),
+              });
+              return;
+            }
+            const built = buildFromBytes(bytes, ext, { filename: label });
+            const saved = saveWallpaper(home(), built.bytes, built.ext, label);
+            if (recolor) {
+              const recipe = saveUserSkin(home(), built.recipe);
+              writeConfig(home(), { skin: recipe.id, params: recipe.defaults, wallpaper: saved });
+            } else {
+              writeConfig(home(), { wallpaper: saved });
+            }
+            json(res, 200, {
+              ok: true,
+              wallpaper: saved,
+              skin: recolor ? built.recipe.id : null,
+              report: built.report,
+              state: buildState(home()),
+            });
           })
           .catch((error) => json(res, 400, { ok: false, error: String(error && error.message ? error.message : error) }));
       },
     },
 
-    // 伺服壁纸文件：客户端 <img src> / <video src> 直接指这里
+    // 伺服壁纸文件：客户端 <img src> / <video src> 直接指这里。
+    //
+    // 注意 path 不能带尾斜杠：DSH 的前缀匹配是
+    // `pathname === prefix || pathname.startsWith(prefix + '/')`，
+    // 写成 `/wallpaper/` 会让它去比 `/wallpaper//`，永远匹配不上。
+    // 和上面那条 exact 同名不冲突——exact 表先查，两张表互不干扰。
     {
       kind: 'prefix',
-      path: `${API_PREFIX}/wallpaper/`,
+      path: `${API_PREFIX}/wallpaper`,
       handler: (req, res) => {
         if (!requireMethod(req, res, 'GET')) return;
         const url = new URL(req.url, 'http://127.0.0.1');
@@ -264,11 +299,12 @@ export function makeRoutes(homeOverride) {
       },
     },
 
-    // 供排查用：支持的壁纸格式和体积上限
+    // 界面要据此决定文案：没有 ffmpeg 就不能承诺自动压缩和取色
     get(`${API_PREFIX}/limits`, () => ({
       ok: true,
       types: WALLPAPER_TYPES,
       maxBytes: MAX_WALLPAPER_BYTES,
+      ffmpeg: hasFfmpeg(),
     })),
   ];
 }
