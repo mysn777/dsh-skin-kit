@@ -155,6 +155,7 @@ const BLUE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAFElEQVR4nGNUdD7DgA2wYBUdtBIA9vUBTovZFkQAAAAASUVORK5CYII=',
   'base64',
 );
+const BLUE_VIDEO = readFileSync(join(FIXTURES_DIR, 'solid-blue.mp4'));
 
 const upload = (query, body) =>
   fetch(`${base}${API_PREFIX}/wallpaper${query}`, {
@@ -203,6 +204,23 @@ test('recolor=1 会顺带生成一套新皮肤并启用（界面版的 diy）', 
   assert.deepEqual(created.defaults, { alpha: 0.15, blur: 0, brightness: 1.6 });
 });
 
+test('没有 ffmpeg 时上传仍会新增皮肤卡片，不退回覆盖当前皮肤', async () => {
+  const before = (await getJson(`${API_PREFIX}/state`)).skins.length;
+  const previousPath = process.env.PATH;
+  let result;
+  try {
+    process.env.PATH = '';
+    result = await upload('?ext=png&name=no-ffmpeg.png&recolor=1', DOT_PNG);
+  } finally {
+    process.env.PATH = previousPath;
+  }
+  assert.equal(result.ok, true);
+  assert.ok(result.skin, '即使不能取色，也必须生成一张皮肤卡');
+  assert.equal(result.report.ffmpeg, false);
+  assert.equal(result.state.skins.length, before + 1);
+  assert.ok(result.state.skins.some((skin) => skin.id === result.skin && skin.wallpaper));
+});
+
 test('加两张素材 = 皮肤库里多两张卡，互相切换各自带回自己的壁纸', async (t) => {
   const limits = await getJson(`${API_PREFIX}/limits`);
   if (!limits.ffmpeg) {
@@ -213,8 +231,8 @@ test('加两张素材 = 皮肤库里多两张卡，互相切换各自带回自�
   // 而且它们互相覆盖，永远只有最后一张生效。根因是壁纸当时被设计成了全局唯一。
   // 两张必须是**画面**不同的图：壁纸按内容哈希去重，两张长得一样的图会（正确地）
   // 落到同一个文件上，那样测不出问题。
-  const red = await upload('?ext=png&name=first.png&recolor=1', RED_PNG);
-  const blue = await upload('?ext=png&name=second.png&recolor=1', BLUE_PNG);
+  const red = await upload('?ext=png&name=same.png&recolor=1', RED_PNG);
+  const blue = await upload('?ext=png&name=same.png&recolor=1', BLUE_PNG);
 
   assert.notEqual(red.skin, blue.skin, '两个素材要生成两套不同的皮肤');
   const state = await getJson(`${API_PREFIX}/state`);
@@ -223,11 +241,33 @@ test('加两张素材 = 皮肤库里多两张卡，互相切换各自带回自�
   assert.ok(first && second, '两套皮肤都要出现在皮肤库里');
   assert.ok(first.wallpaper && second.wallpaper, '各自的壁纸要写在各自的配方里');
   assert.notEqual(first.wallpaper.id, second.wallpaper.id, '两套皮肤不能共用一张壁纸');
+  assert.notDeepEqual(first.palette, second.palette, '配色必须跟随各自上传内容');
 
   // 切回第一套，它的壁纸要跟着回来
   await postJson(`${API_PREFIX}/config`, { skin: red.skin });
   const css = await getJson(`${API_PREFIX}/css`);
   assert.equal(css.media.src, `${API_PREFIX}/wallpaper/${first.wallpaper.id}`);
+});
+
+test('视频上传后也会生成独立皮肤卡并用 video 媒体', async (t) => {
+  const limits = await getJson(`${API_PREFIX}/limits`);
+  if (!limits.ffmpeg) {
+    t.skip('本机没有 ffmpeg，跳过视频取色生成');
+    return;
+  }
+  const result = await upload('?ext=mp4&name=solid-blue.mp4&recolor=1', BLUE_VIDEO);
+  assert.equal(result.ok, true);
+  assert.ok(result.skin);
+  const created = result.state.skins.find((skin) => skin.id === result.skin);
+  assert.equal(created.wallpaper.type, 'video');
+  assert.deepEqual(created.defaults, { alpha: 0.15, blur: 0, brightness: 1.6 });
+
+  const css = await getJson(`${API_PREFIX}/css`);
+  assert.equal(css.media.type, 'video');
+  assert.equal(css.media.src, `${API_PREFIX}/wallpaper/${created.wallpaper.id}`);
+  const served = await fetch(`${base}${API_PREFIX}/wallpaper/${created.wallpaper.id}`);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('content-type'), 'video/mp4');
 });
 
 test('prune 不会误删其他皮肤的壁纸', async (t) => {

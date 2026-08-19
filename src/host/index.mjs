@@ -165,6 +165,22 @@ function buildCss(home) {
   return { ok: true, skin: compiled.id, css: compiled.css, media: compiled.media, params: compiled.params };
 }
 
+/**
+ * 每次上传都要新增皮肤卡片。同名文件、重复上传，甚至文件名撞到内置 id 时，
+ * 都不能覆盖旧配方；在 40 字符限制内追加递增序号即可。
+ */
+function nextSkinId(home, preferred) {
+  const used = new Set(listSkins(home).skins.map((skin) => skin.id));
+  if (!used.has(preferred)) return preferred;
+  for (let index = 2; index < 10000; index += 1) {
+    const suffix = `-${index}`;
+    const stem = preferred.slice(0, 40 - suffix.length).replace(/-+$/, '') || 'skin';
+    const candidate = `${stem}${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  throw new Error(`皮肤 id ${preferred} 的同名副本过多`);
+}
+
 /** 构造全部路由。抽成纯函数是为了能在测试里直接跑，不必起真的 DSH。 */
 export function makeRoutes(homeOverride, options = {}) {
   const home = () => resolveHome(homeOverride);
@@ -255,32 +271,24 @@ export function makeRoutes(homeOverride, options = {}) {
         const recolor = url.searchParams.get('recolor') === '1';
         readBody(req)
           .then((bytes) => {
-            if (!hasFfmpeg()) {
-              // 没有 ffmpeg 就退化成原样存盘，并把这个事实回报给界面
-              const saved = saveWallpaper(home(), bytes, ext, label);
-              writeConfig(home(), { wallpaper: saved });
-              json(res, 200, {
-                ok: true,
-                wallpaper: saved,
-                report: { ffmpeg: false, optimized: false },
-                state: buildState(home()),
-              });
-              return;
-            }
             const built = buildFromBytes(bytes, ext, { filename: label });
             const saved = saveWallpaper(home(), built.bytes, built.ext, label);
+            let skinId = null;
             if (recolor) {
               // 壁纸写进这套新皮肤的配方：这样它在皮肤库里是独立一张卡，
               // 切走再切回来还是这张壁纸，不会被别的壁纸覆盖。
-              const recipe = saveUserSkin(home(), { ...built.recipe, wallpaper: saved });
+              // 没有 ffmpeg 时 buildFromBytes 会回落到中性配色，但仍然必须新增卡片。
+              skinId = nextSkinId(home(), built.recipe.id);
+              const recipe = saveUserSkin(home(), { ...built.recipe, id: skinId, wallpaper: saved });
               writeConfig(home(), { skin: recipe.id, params: recipe.defaults });
             } else {
+              // 只保留给旧客户端兼容；当前皮肤工坊不再暴露这条容易误解的路径。
               writeConfig(home(), { wallpaper: saved });
             }
             json(res, 200, {
               ok: true,
               wallpaper: saved,
-              skin: recolor ? built.recipe.id : null,
+              skin: skinId,
               report: built.report,
               state: buildState(home()),
             });

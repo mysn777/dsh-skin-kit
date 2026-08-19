@@ -9,7 +9,7 @@ A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 - **Ten built-in wallpaper skins**, each pairing one packaged image with a complete UI palette.
 - **Switching skins needs no restart.** Click a card, the UI changes.
 - **Three live sliders**: main-UI panel opacity, wallpaper blur, wallpaper brightness. The entire Settings dialog stays fixed at 70%, while the UI outside Settings remains freely adjustable.
-- **Turn your own image or video into a skin.** With ffmpeg present it compresses the media and samples the dominant colour, then derives a full palette — buttons, bubbles, sidebar and code blocks follow the wallpaper, not just the background.
+- **Turn your own image or video into a skin.** Every upload creates a new gallery card. With ffmpeg present it compresses and samples the media so buttons, bubbles, sidebar, code blocks and wallpaper share one style.
 - **Share what you tuned.** Export a single `.dshskin` file carrying palette, parameters and wallpaper; whoever imports it gets exactly the same look.
 - **Health check and clean uninstall.** DSH fails to boot when a profile lists a bundle it cannot resolve. `doctor` finds those — including dangling entries other tools left behind.
 
@@ -99,7 +99,7 @@ Three decisions worth calling out:
 ## Development
 
 ```sh
-npm test        # 56 cases: compiler, profile wiring, HTTP routes, client DOM behaviour
+npm test        # 58 cases: compiler, profile wiring, HTTP routes, client DOM behaviour
 npm run build   # regenerate lib/client.js after editing src/
 ```
 

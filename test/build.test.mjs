@@ -42,4 +42,7 @@ test('客户端自带皮肤编译器（换皮肤不必等服务端往返）', ()
   assert.match(source, /function renderBackdrop\(/);
   assert.match(source, /\.dsh-skin-kit-settings-shell\{[^}]*--dsk-alpha:\.7;[^}]*background:var\(--dsk-settings-bg/);
   assert.doesNotMatch(source, /\.dsk-panel\{[^}]*background:/, '不能只给皮肤工坊内容叠第二层背景');
+  assert.match(source, /children: '上传壁纸'/);
+  assert.match(source, /children: '清除壁纸'/);
+  assert.doesNotMatch(source, /只换壁纸|生成整套皮肤/, '壁纸区只能保留上传和清除两个动作');
 });
