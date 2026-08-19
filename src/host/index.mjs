@@ -171,6 +171,7 @@ function buildCss(home) {
  */
 function nextSkinId(home, preferred) {
   const used = new Set(listSkins(home).skins.map((skin) => skin.id));
+  for (const id of Object.keys(readConfig(home).wallpapers)) used.add(id);
   if (!used.has(preferred)) return preferred;
   for (let index = 2; index < 10000; index += 1) {
     const suffix = `-${index}`;
@@ -280,7 +281,13 @@ export function makeRoutes(homeOverride, options = {}) {
               // 没有 ffmpeg 时 buildFromBytes 会回落到中性配色，但仍然必须新增卡片。
               skinId = nextSkinId(home(), built.recipe.id);
               const recipe = saveUserSkin(home(), { ...built.recipe, id: skinId, wallpaper: saved });
-              writeConfig(home(), { skin: recipe.id, params: recipe.defaults });
+              // 同名旧皮肤可能在覆盖表里留下 null；把本次真实媒体显式写回，确保
+              // resolveWallpaper 不会退到程序化渐变。
+              writeConfig(home(), {
+                skin: recipe.id,
+                params: recipe.defaults,
+                wallpapers: { [recipe.id]: saved },
+              });
             } else {
               // 只保留给旧客户端兼容；当前皮肤工坊不再暴露这条容易误解的路径。
               writeConfig(home(), { wallpaper: saved });

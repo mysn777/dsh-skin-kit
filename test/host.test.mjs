@@ -255,9 +255,12 @@ test('视频上传后也会生成独立皮肤卡并用 video 媒体', async (t) 
     t.skip('本机没有 ffmpeg，跳过视频取色生成');
     return;
   }
+  // 复刻真实故障：旧皮肤清除过壁纸后，配置里留下同名 null；重新上传不能再被它挡住。
+  await postJson(`${API_PREFIX}/config`, { wallpapers: { 'solid-blue': null } });
   const result = await upload('?ext=mp4&name=solid-blue.mp4&recolor=1', BLUE_VIDEO);
   assert.equal(result.ok, true);
   assert.ok(result.skin);
+  assert.equal(result.skin, 'solid-blue-2');
   const created = result.state.skins.find((skin) => skin.id === result.skin);
   assert.equal(created.wallpaper.type, 'video');
   assert.deepEqual(created.defaults, { alpha: 0.15, blur: 0, brightness: 1.6 });
