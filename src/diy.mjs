@@ -2,9 +2,8 @@
  * DIY 生成器：拿一张图或一段视频，变成一套完整皮肤。
  *
  * 两件麻烦事都在这里解决：
- *  1. **体积**：4K 壁纸和几十兆的视频直接当背景会拖慢渲染。装了 ffmpeg 就自动
- *     压到合适尺寸；没装也能用，只是文件大一点（壁纸走 HTTP 路由，不进 JS，
- *     所以大文件不会拖慢 DSH 启动）。
+ *  1. **体积与保真**：图片会优化尺寸；浏览器可直接播放的 mp4/webm 保留原始字节，
+ *     避免桌面壁纸因转码丢色和掉帧；其他视频格式才转成 mp4。
  *  2. **配色**：只换壁纸不换配色，界面还是原来的蓝，很违和。这里从壁纸里采样出
  *     主色和最鲜艳的色，配成整套面板配色，让 UI 和壁纸是一家人。
  */
@@ -20,6 +19,7 @@ import { PARAM_SPEC } from './skin.mjs';
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'tif', 'tiff']);
 const VIDEO_EXT = new Set(['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v']);
+const BROWSER_VIDEO_EXT = new Set(['mp4', 'webm']);
 
 /** ffmpeg 在不在 PATH 上。 */
 export function hasFfmpeg() {
@@ -93,7 +93,7 @@ export function samplePalette(file, kind) {
   return { average, vibrant, vibrancy: bestScore };
 }
 
-/** 压缩壁纸；返回临时文件路径（调用方负责清理）。 */
+/** 优化图片或转码浏览器不能直放的视频；返回临时文件路径。 */
 export function optimize(file, kind, { maxWidth, crf = 30, quality = 3 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-skin-kit-'));
   if (kind === 'video') {
@@ -165,13 +165,22 @@ export function buildFromMedia(file, options = {}) {
   if (!existsSync(file)) throw new Error(`找不到素材文件：${file}`);
   const { type, ext } = classify(file);
   const originalBytes = statSync(file).size;
-  const report = { source: file, type, originalBytes, optimized: false, ffmpeg: hasFfmpeg(), sampled: false };
+  const preserveVideo = type === 'video' && BROWSER_VIDEO_EXT.has(ext) && options.optimizeVideo !== true;
+  const report = {
+    source: file,
+    type,
+    originalBytes,
+    optimized: false,
+    preserved: preserveVideo,
+    ffmpeg: hasFfmpeg(),
+    sampled: false,
+  };
 
   let payloadPath = file;
   let payloadExt = ext;
   let tempDir = null;
 
-  if (report.ffmpeg && options.optimize !== false) {
+  if (report.ffmpeg && options.optimize !== false && !preserveVideo) {
     try {
       const out = optimize(file, type, options);
       payloadPath = out.file;
@@ -233,8 +242,7 @@ export function buildFromMedia(file, options = {}) {
  * 和 buildFromMedia 同一条管线，但输入是字节而不是路径。
  *
  * GUI 上传走的是这一条：浏览器把文件 POST 上来，host 落到临时文件再跑同样的
- * 压缩和采样。不这么做的话 GUI 会把用户那个 106MB 的 4K 原片直接存成壁纸，
- * 播起来卡得没法用——命令行有压缩、界面没有，是不能接受的差异。
+ * 取色和必要的格式转换。mp4/webm 保留原始字节，图片和其他视频格式按同一规则处理。
  *
  * @param {Buffer} bytes 上传的原始字节
  * @param {string} ext 扩展名（不带点）

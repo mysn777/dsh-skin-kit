@@ -45,4 +45,5 @@ test('客户端自带皮肤编译器（换皮肤不必等服务端往返）', ()
   assert.match(source, /children: '上传壁纸'/);
   assert.match(source, /children: '清除壁纸'/);
   assert.doesNotMatch(source, /只换壁纸|生成整套皮肤/, '壁纸区只能保留上传和清除两个动作');
+  assert.match(source, /已保留原视频画质/);
 });

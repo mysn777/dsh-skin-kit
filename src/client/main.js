@@ -363,10 +363,12 @@ function createSkinStore() {
           function (result) {
             var report = result.report || {};
             var notice = null;
-            if (report.optimized && report.originalBytes) {
+            if (report.preserved && report.type === 'video') {
+              notice = '已保留原视频画质：未转码，ffmpeg 只用于取色。';
+            } else if (report.optimized && report.originalBytes) {
               notice = '已压缩：' + mb(report.originalBytes) + ' → ' + mb(report.optimizedBytes);
             } else if (report.ffmpeg === false) {
-              notice = '没装 ffmpeg：已用原文件生成皮肤卡，配色暂用中性方案。安装 ffmpeg 后可自动压缩和取色。';
+              notice = '没装 ffmpeg：已用原文件生成皮肤卡，配色暂用中性方案。安装 ffmpeg 后可自动取色和优化图片。';
             }
             set({ busy: false, notice: notice });
             adopt(result.state, true);
@@ -748,7 +750,7 @@ function buildPanel(react, jsx, jsxs) {
           h('div', {
             className: 'dsk-note',
             children:
-              '上传图片或视频后会新增一张皮肤卡，并从画面采样主色，让按钮、气泡、侧栏和壁纸成为同一套风格；大图和 4K 视频会自动压缩（需要 ffmpeg）。' +
+              '上传图片或视频后会新增一张皮肤卡，并从画面采样主色；图片会优化尺寸，mp4/webm 保留原画质，其他视频格式才转成 mp4（需要 ffmpeg）。' +
               '壁纸原文件存在本机 ~/.dsh/skin-kit/wallpapers，不会打进插件代码。',
           }),
         ],

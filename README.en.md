@@ -9,7 +9,7 @@ A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 - **Ten built-in wallpaper skins**, each pairing one packaged image with a complete UI palette.
 - **Switching skins needs no restart.** Click a card, the UI changes.
 - **Three live sliders**: main-UI panel opacity, wallpaper blur, wallpaper brightness. The entire Settings dialog stays fixed at 70%, while the UI outside Settings remains freely adjustable.
-- **Turn your own image or video into a skin.** Every upload creates a new gallery card. With ffmpeg present it compresses and samples the media so buttons, bubbles, sidebar, code blocks and wallpaper share one style.
+- **Turn your own image or video into a skin.** Every upload creates a new gallery card. mp4/webm keeps its original bytes, resolution, frame rate and colour; ffmpeg samples colours and only optimizes images or converts other video formats.
 - **Share what you tuned.** Export a single `.dshskin` file carrying palette, parameters and wallpaper; whoever imports it gets exactly the same look.
 - **Health check and clean uninstall.** DSH fails to boot when a profile lists a bundle it cannot resolve. `doctor` finds those — including dangling entries other tools left behind.
 
@@ -37,7 +37,7 @@ dsh-skin-kit diy ./wallpaper.jpg --name "My skin"
 dsh-skin-kit diy ./city-night.mp4 --name "Night drive"
 ```
 
-> Requires Node.js ≥ 18.17. **No pnpm needed** — most DSH desktop users don't have it, so this tool wires the profile itself. ffmpeg is optional: with it you get automatic compression and colour sampling.
+> Requires Node.js ≥ 18.17. **No pnpm needed** — most DSH desktop users don't have it, so this tool wires the profile itself. ffmpeg is optional for colour sampling, image optimization and conversion of non-mp4/webm video; mp4/webm is not transcoded.
 
 ## Built-in skins
 

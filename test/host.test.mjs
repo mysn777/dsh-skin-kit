@@ -261,6 +261,8 @@ test('视频上传后也会生成独立皮肤卡并用 video 媒体', async (t) 
   assert.equal(result.ok, true);
   assert.ok(result.skin);
   assert.equal(result.skin, 'solid-blue-2');
+  assert.equal(result.report.preserved, true);
+  assert.equal(result.report.optimized, false);
   const created = result.state.skins.find((skin) => skin.id === result.skin);
   assert.equal(created.wallpaper.type, 'video');
   assert.deepEqual(created.defaults, { alpha: 0.15, blur: 0, brightness: 1.6 });
@@ -271,6 +273,7 @@ test('视频上传后也会生成独立皮肤卡并用 video 媒体', async (t) 
   const served = await fetch(`${base}${API_PREFIX}/wallpaper/${created.wallpaper.id}`);
   assert.equal(served.status, 200);
   assert.equal(served.headers.get('content-type'), 'video/mp4');
+  assert.deepEqual(Buffer.from(await served.arrayBuffer()), BLUE_VIDEO, 'mp4 上传后必须保持原始字节');
 });
 
 test('prune 不会误删其他皮肤的壁纸', async (t) => {

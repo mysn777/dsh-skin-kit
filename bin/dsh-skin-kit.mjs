@@ -274,7 +274,7 @@ function cmdDiy(home, flags, args) {
   if (!file) throw new CliError('用法：dsh-skin-kit diy <图片或视频> [--name 名字] [--accent #RRGGBB]');
   const source = resolve(process.cwd(), file);
   if (!hasFfmpeg()) {
-    warn('没有检测到 ffmpeg：跳过自动压缩和取色，配色会用一套中性深色（可以用 --accent 指定强调色）。');
+    warn('没有检测到 ffmpeg：跳过图片优化和取色，配色会用一套中性深色（可以用 --accent 指定强调色）。');
   }
   const built = buildFromMedia(source, {
     id: typeof flags.id === 'string' ? flags.id : undefined,
@@ -297,7 +297,9 @@ function cmdDiy(home, flags, args) {
 
   const mb = (n) => `${(n / 1024 / 1024).toFixed(2)}MB`;
   ok(`已生成皮肤 ${bold(recipe.name)}（${recipe.id}）`);
-  if (built.report.optimized) {
+  if (built.report.preserved && built.report.type === 'video') {
+    say(`  视频：${green('保留原始画质')}（未转码，仅取色）`);
+  } else if (built.report.optimized) {
     say(`  压缩：${mb(built.report.originalBytes)} → ${green(mb(built.report.optimizedBytes))}`);
   } else if (built.report.optimizeError) {
     warn(`  压缩失败，用了原文件：${built.report.optimizeError}`);
