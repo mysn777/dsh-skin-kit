@@ -6,7 +6,7 @@
 
 [![Node.js >=18.17](https://img.shields.io/badge/node-%3E%3D18.17-339933)](https://nodejs.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![DSH Desktop with dsh-skin-kit](docs/images/workshop-current.png)
+![Glacier River default wallpaper](docs/images/social-preview.jpg)
 
 ## 它能做什么
 
@@ -104,12 +104,6 @@ dsh-skin-kit（一个包，三重身份）
 ## 隐私与故障排查
 
 所有图片、视频、取色和压缩都在本机完成，不会上传到 dsh-skin-kit 或哲风壁纸。遇到安装、profile、ffmpeg 或视频播放问题，请先看[故障排查](docs/TROUBLESHOOTING.md)。安全漏洞请按 [SECURITY.md](SECURITY.md) 私密报告，不要直接贴到公开 Issue。
-
-## 和 `@linxin666/dsh-skins` 的关系
-
-DSH 生态里已经有 [`@linxin666/dsh-skins`](https://github.com/zhu1090093659/dsh-web-ui)（皮肤全家桶 + 皮肤中心 + `dsh-skin use`，Apache-2.0）。本项目**不重做皮肤中心**，两者可以共存，只补它没覆盖的地方：它的皮肤中心只枚举 `@linxin666/` 作用域内的皮肤，桌面端 profile 默认也没装皮肤中心，而且没有"拿自己的素材生成皮肤"这条路。
-
-如果两边的皮肤同时启用，画面会叠加。本工具会把对方铺的背景层藏起来，但仍然建议同一时刻只开一套。
 
 ## 开发
 

@@ -6,7 +6,7 @@ A skin toolbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 
 [![Node.js >=18.17](https://img.shields.io/badge/node-%3E%3D18.17-339933)](https://nodejs.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![DSH Desktop with dsh-skin-kit](docs/images/workshop-current.png)
+![Glacier River default wallpaper](docs/images/social-preview.jpg)
 
 ## What it does
 
@@ -101,10 +101,6 @@ Three decisions worth calling out:
 ## Privacy and troubleshooting
 
 Images, videos, colour sampling and optimization stay on the local machine; they are not uploaded to dsh-skin-kit or 哲风壁纸. See [Troubleshooting](docs/TROUBLESHOOTING.md) for install, profile, ffmpeg and video issues. Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
-
-## Relationship with `@linxin666/dsh-skins`
-
-[`@linxin666/dsh-skins`](https://github.com/zhu1090093659/dsh-web-ui) already provides a skin bundle plus an in-GUI skin center (Apache-2.0). This project does **not** reimplement that. It fills the gaps: that skin center only enumerates skins inside the `@linxin666/` scope, the desktop profile ships without it, and there is no path from "my own photo" to "a themed DSH". The two can coexist, but enable only one skin at a time.
 
 ## Development
 
