@@ -156,6 +156,6 @@ export function buildTokens({ base, accent, text, mode = 'dark', alpha = 0.72 })
 /** 把令牌表渲染成 CSS 声明块内容（不含选择器和花括号）。 */
 export function renderTokens(tokens) {
   return Object.entries(tokens)
-    .map(([name, value]) => `  --${name}: ${value};`)
+    .map(([name, value]) => `  --${name}: ${value} !important;`) // +!important：官方 ThemePresenter 以 body 内联样式写同名单牌，内联恒胜过普通样式表声明
     .join('\n');
 }
